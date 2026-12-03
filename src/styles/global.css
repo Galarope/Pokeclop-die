@@ -848,6 +848,8 @@ span.eff { display: inline-block; width: 2.1rem; padding: 0.2rem 0; border-radiu
 .cursor-picker button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); scale: 1.1; }
 .cursor-picker button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .cursor-picker img { image-rendering: pixelated; }
+.kofi-link { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.9rem; border-radius: 999px; color: #fff; background: var(--grad-ui); font-weight: 700; font-size: 0.9rem; text-decoration: none; white-space: nowrap; box-shadow: 0 6px 20px -8px var(--accent-2), inset 0 1px 0 #ffffff40; transition: scale 0.25s var(--ease-spring), box-shadow 0.2s; }
+.kofi-link:hover { color: #fff; scale: 1.06; box-shadow: 0 8px 24px -6px var(--accent-2), inset 0 1px 0 #ffffff40; }
 html[data-cursor='mustebouee'], html[data-cursor='mustebouee'] * { cursor: url(/cursors/mustebouee.png) 20 15, auto; }
 html[data-cursor='mustebouee'] :is(a, button, [role='button'], summary, label, select, input[type='checkbox'], input[type='radio'], input[type='range']) { cursor: url(/cursors/mustebouee.png) 20 15, pointer; }
 html[data-cursor='mustebouee'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea) { cursor: text; }
@@ -863,6 +865,8 @@ html[data-cursor='pikachu'] :is(input:not([type='checkbox']):not([type='radio'])
   .header-inner { gap: 0.6rem; }
   .cursor-picker, .caught-counter + .cursor-picker { order: 1; margin-left: auto; }
   .cursor-picker img { width: 30px; height: auto; }
+  .kofi-link { order: 1; padding: 0.4rem 0.7rem; }
+  .kofi-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .header-inner nav { order: 2; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .caught-counter { order: 3; margin-left: 0; padding-right: 0.7rem; }
   .caught-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

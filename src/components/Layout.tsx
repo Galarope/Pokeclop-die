@@ -30,6 +30,10 @@ export function Layout() {
           </nav>
           <MusteboueeCounter />
           <CursorPicker />
+          <a className="kofi-link" href="https://ko-fi.com/galarope" target="_blank" rel="noopener noreferrer" title="Me soutenir sur Ko-fi">
+            <span aria-hidden="true">☕</span> <span className="kofi-label">Ko-fi</span>
+            <span className="sr-only"> (nouvel onglet)</span>
+          </a>
         </div>
       </header>
       <main id="main" className="container" tabIndex={-1}>
