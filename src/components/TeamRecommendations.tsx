@@ -1,11 +1,16 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { TYPE_FR } from '../data/typeChart';
 import type { PokemonSummary } from '../domain/types';
 import { recommendTeam } from '../lib/teamAnalysis';
 
 export function TeamRecommendations({ team, pokemon }: { team: PokemonSummary[]; pokemon: PokemonSummary[] }) {
-  if (!team.length) return null;
-  const { uncovered, vulnerable, suggestions } = recommendTeam(team, pokemon);
+  // L'analyse parcourt les 1025 espèces : recalculée seulement quand la composition change (le tableau `team` est souvent recréé).
+  const teamKey = team.map((p) => p.id).join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const analysis = useMemo(() => (team.length ? recommendTeam(team, pokemon) : undefined), [teamKey, pokemon]);
+  if (!analysis) return null;
+  const { uncovered, vulnerable, suggestions } = analysis;
   return (
     <section className="team-weak">
       <h3>Couverture et suggestions</h3>

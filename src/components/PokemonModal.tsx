@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { getPokemonDetail } from '../api/pokeapi';
 import { PokemonCards } from './PokemonCards';
 import { generationLabel } from '../lib/utils';
@@ -103,7 +103,8 @@ interface Props {
 export function PokemonModal({ id, onClose, onSelect }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const list = usePokemonList();
-  const summary = list.data?.find((p) => p.id === id);
+  const byId = useMemo(() => new Map((list.data ?? []).map((p) => [p.id, p])), [list.data]);
+  const summary = byId.get(id);
   const detail = useAsync(() => (summary && list.data ? getPokemonDetail(summary, list.data) : Promise.resolve(undefined)), [summary?.id]);
 
   useEffect(() => {
@@ -115,7 +116,6 @@ export function PokemonModal({ id, onClose, onSelect }: Props) {
     ref.current?.scrollTo({ top: 0 });
   }, [id]);
 
-  const byId = new Map((list.data ?? []).map((p) => [p.id, p]));
   const d = detail.data;
   const abilities = (d?.forms.find((f) => f.isDefault) ?? d?.forms[0])?.abilities ?? [];
   const prev = byId.get(id - 1);

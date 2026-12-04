@@ -1,7 +1,7 @@
-import { useDeferredValue, useMemo } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo } from 'react';
 import { SelectField, TextField } from '../components/Fields';
-import { PokemonModal } from '../components/PokemonModal';
 import { PokemonTile } from '../components/Pokemon';
+import { whenIdle } from '../lib/idle';
 import { Empty, ErrorBox, Loading, SkeletonGrid } from '../components/Status';
 import type { PokemonSummary } from '../domain/types';
 import { generationLabel } from '../lib/utils';
@@ -9,6 +9,10 @@ import { usePokemonList } from '../hooks/usePokemonList';
 import { useUrlState } from '../hooks/useUrlState';
 import { normalize } from '../lib/utils';
 import { Link } from 'react-router-dom';
+
+// La fiche (et toute la partie cartes TCGdex qu'elle embarque) est un chunk séparé, préchargé une fois la page affichée.
+const loadPokemonModal = () => import('../components/PokemonModal');
+const PokemonModal = lazy(() => loadPokemonModal().then((m) => ({ default: m.PokemonModal })));
 
 /** Les trois mascottes du site (celles des curseurs) : Axoloto, Mustébouée au centre, Pikachu. */
 const MASCOTS = [
@@ -47,15 +51,26 @@ export function PokedexPage() {
     [data],
   );
 
+  useEffect(() => whenIdle(() => void loadPokemonModal().catch(() => undefined)), []);
+
+  // Noms normalisés calculés une fois par liste, pas à chaque frappe pour les 1025 espèces.
+  const searchable = useMemo(
+    () => (data ?? []).map((p) => ({ p, fr: normalize(p.nameFr ?? ''), en: normalize(p.nameEn ?? ''), id: String(p.id) })),
+    [data],
+  );
+
   const filtered = useMemo(() => {
     const q = normalize(deferredQ);
-    return (data ?? []).filter(
-      (p) =>
-        (!values.gen || p.generation === Number(values.gen)) &&
-        (!values.type || p.types.some((t) => t.slug === values.type)) &&
-        (!q || normalize(p.nameFr ?? '').includes(q) || normalize(p.nameEn ?? '').includes(q) || String(p.id) === q),
-    );
-  }, [data, deferredQ, values.gen, values.type]);
+    const gen = Number(values.gen);
+    const out: PokemonSummary[] = [];
+    for (const { p, fr, en, id } of searchable) {
+      if (values.gen && p.generation !== gen) continue;
+      if (values.type && !p.types.some((t) => t.slug === values.type)) continue;
+      if (q && !fr.includes(q) && !en.includes(q) && id !== q) continue;
+      out.push(p);
+    }
+    return out;
+  }, [searchable, deferredQ, values.gen, values.type]);
 
   const onGridClick = (e: React.MouseEvent<HTMLUListElement>) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('button[data-id]')?.dataset.id;
@@ -104,7 +119,11 @@ export function PokedexPage() {
           )}
         </>
       )}
-      {openId && <PokemonModal id={openId} onClose={() => set({ p: '' }, false)} onSelect={(id) => set({ p: id }, false)} />}
+      {openId && (
+        <Suspense fallback={null}>
+          <PokemonModal id={openId} onClose={() => set({ p: '' }, false)} onSelect={(id) => set({ p: id }, false)} />
+        </Suspense>
+      )}
     </>
   );
 }

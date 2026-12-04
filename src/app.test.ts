@@ -8,7 +8,7 @@ import { buildCardsUrl, cleanIllustrators, imageUrl, setIdOf, tcgdex } from './s
 import { raritiesAtLeast, raritiesBetween, rarityLevel, UNRANKED_RARITIES } from './sources/tcgdexRarities';
 import { releaseYear, NO_MATCH, parseTypeList, resolveSetFilter, serieLabel, serieYears, setIdsReleasedBetween } from './lib/cardFilters';
 import type { SetRelease } from './domain/types';
-import { getPokemonList, toEvolutionTree, describeEvolution } from './api/pokeapi';
+import { getPokemonList, parseCsv, toEvolutionTree, describeEvolution } from './api/pokeapi';
 
 describe('tcgdex helpers', () => {
   it('extrait l\'id d\'extension même avec des tirets', () => {
@@ -280,5 +280,20 @@ describe('cache', () => {
     await cached('t', fn, { ttl: -1, persistent: false });
     await cached('t', fn, { ttl: -1, persistent: false });
     expect(fn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('parseCsv', () => {
+  it('gère guillemets, virgules et retours à la ligne dans un champ, CRLF et champs vides', () => {
+    expect(parseCsv('a,b,c\r\n1,"x,""y""\nz",3\r\n4,,\n')).toEqual([
+      { a: '1', b: 'x,"y"\nz', c: '3' },
+      { a: '4', b: '', c: '' },
+    ]);
+  });
+
+  it('accepte une dernière ligne sans saut de ligne ou terminée par une virgule', () => {
+    expect(parseCsv('a,b\n1,2')).toEqual([{ a: '1', b: '2' }]);
+    expect(parseCsv('a,b\n1,')).toEqual([{ a: '1', b: '' }]);
+    expect(() => parseCsv('')).toThrow('vide');
   });
 });

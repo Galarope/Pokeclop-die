@@ -1,7 +1,9 @@
+import { Suspense } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { Mustebouee } from './Mustebouee';
 import { MusteboueeCounter, MusteboueeSwarm } from './MusteboueeSwarm';
 import { CursorPicker } from './CursorPicker';
+import { Loading } from './Status';
 import { useTiltEffect } from '../hooks/useTiltEffect';
 
 export function Layout() {
@@ -39,7 +41,10 @@ export function Layout() {
       <main id="main" className="container" tabIndex={-1}>
         {/* Clé = chemin : l'animation d'entrée rejoue à chaque changement de page (pas pour les paramètres d'URL). */}
         <div className="page" key={pathname}>
-          <Outlet />
+          {/* Les pages secondaires sont chargées à la demande (voir main.tsx). */}
+          <Suspense fallback={<Loading label="Chargement de la page…" />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
       <footer className="site-footer container">

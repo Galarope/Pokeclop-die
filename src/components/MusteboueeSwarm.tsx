@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PokemonSummary } from '../domain/types';
 import { usePokemonList } from '../hooks/usePokemonList';
@@ -203,7 +203,13 @@ function subscribe(callback: () => void) {
   };
 }
 
-export function MusteboueeCounter() {
+/** Index n° → espèce partagé par le compteur et l'essaim (recalculé seulement quand la liste change). */
+function usePokemonById(pokemon?: PokemonSummary[]) {
+  return useMemo(() => new Map((pokemon ?? []).map((p) => [p.id, p])), [pokemon]);
+}
+
+/** Mémoïsé (sans props) : ne se re-rend pas à chaque changement d'URL du Layout, seulement sur ses propres données. */
+export const MusteboueeCounter = memo(function MusteboueeCounter() {
   const count = useSyncExternalStore(subscribe, readCaught, () => 0);
   const dexSnapshot = useSyncExternalStore(subscribe, readDexSnapshot, () => '[]');
   const { data: pokemon } = usePokemonList();
@@ -213,9 +219,9 @@ export function MusteboueeCounter() {
   const [sort, setSort] = useState<DexSort>('date');
   const [shinyOnly, setShinyOnly] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
-  const all = parseCaughtDex(dexSnapshot);
-  const caught = viewCaught(all, sort, shinyOnly);
-  const byId = new Map((pokemon ?? []).map((p) => [p.id, p]));
+  const all = useMemo(() => parseCaughtDex(dexSnapshot), [dexSnapshot]);
+  const caught = useMemo(() => (open ? viewCaught(all, sort, shinyOnly) : []), [open, all, sort, shinyOnly]);
+  const byId = usePokemonById(pokemon);
 
   useEffect(() => {
     if (open && ref.current && !ref.current.open) ref.current.showModal();
@@ -296,7 +302,7 @@ export function MusteboueeCounter() {
       )}
     </>
   );
-}
+});
 
 function loadItems(): Spawn[] {
   try {
@@ -346,8 +352,9 @@ function shinyArtwork(url: string, id: number): string {
   return url.includes('/official-artwork/') ? url.replace(/\/(\d+)\.png$/, `/shiny/${id}.png`) : artworkUrl(id);
 }
 
-export function MusteboueeSwarm() {
+export const MusteboueeSwarm = memo(function MusteboueeSwarm() {
   const { data: pokemon } = usePokemonList();
+  const byId = usePokemonById(pokemon);
   const [items, setItems] = useState<Spawn[]>(loadItems);
   const [pops, setPops] = useState<CatchPop[]>([]);
   const [capture, setCapture] = useState<Capture>();
@@ -402,7 +409,7 @@ export function MusteboueeSwarm() {
   return (
     <>
       {items.map((item) => {
-        const species = pokemon?.find((p) => p.id === item.pokemonId);
+        const species = byId.get(item.pokemonId);
         if (!species) return null;
         const name = species.nameFr ?? species.nameEn ?? species.slug;
         const rarity = speciesRarity(species);
@@ -482,4 +489,4 @@ export function MusteboueeSwarm() {
       )}
     </>
   );
-}
+});
