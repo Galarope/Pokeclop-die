@@ -160,7 +160,7 @@ img { max-width: 100%; height: auto; }
 /* Le flou des pop-ups serait recalculé à chaque image si le fond bougeait derrière. */
 html:has(dialog[open]) :is(.blob, h1, .mascot), html:has(dialog[open]) .eyebrow::before { animation-play-state: paused; }
 
-.page { animation: rise-in 0.55s var(--ease-out); }
+.page-enter { animation: rise-in 0.55s var(--ease-out); }
 
 /* En-tête */
 .site-header {
@@ -360,6 +360,8 @@ main:has(.cards-layout) { width: min(92vw, 2000px); }
  */
 .pokemon-grid > li, .cards-grid > li { content-visibility: auto; padding: 16px; margin: -16px; overflow-clip-margin: 24px; }
 .pokemon-grid > li { contain-intrinsic-size: auto 262px; }
+/* Point d'accroche de l'affichage par tranches (useProgressiveList). */
+.grid-sentinel { height: 1px; }
 .cards-grid > li { contain-intrinsic-size: auto 390px; }
 .pokemon-grid > li:hover, .cards-grid > li:hover { position: relative; z-index: 2; }
 /* Entrée en cascade ; sans sibling-index() (navigateurs anciens), la déclaration est ignorée et tout entre d'un coup. */

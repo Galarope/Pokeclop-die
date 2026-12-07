@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { useNavigate } from 'react-router-dom';
 import type { PokemonSummary } from '../domain/types';
 import { usePokemonList } from '../hooks/usePokemonList';
-import { artworkUrl } from '../api/pokeapi';
+import { artworkUrl, thumbUrl } from '../api/pokeapi';
 
 export const MIN_DELAY_MS = 3 * 60 * 1000;
 export const MAX_DELAY_MS = 9 * 60 * 1000;
@@ -230,7 +230,7 @@ export const MusteboueeCounter = memo(function MusteboueeCounter() {
   return (
     <>
       <button type="button" className="caught-counter" title="Ouvrir le Pokédex des captures" onClick={() => setOpen(true)}>
-        <img src={artworkUrl(418)} alt="" width={26} height={26} />
+        <img src="/img/icon-418.webp" alt="" width={26} height={26} />
         <span className="caught-label">Pokémon attrapés : </span>
         <strong key={count}>{count}</strong>
       </button>
@@ -281,7 +281,7 @@ export const MusteboueeCounter = memo(function MusteboueeCounter() {
                           navigate(`/?p=${entry.id}`);
                         }}
                       >
-                        <img src={p?.imageUrl ?? artworkUrl(entry.id)} alt="" width={72} height={72} loading="lazy" />
+                        <img src={p?.imageUrl ?? thumbUrl(entry.id)} alt="" width={72} height={72} loading="lazy" />
                         <span className="caught-entry-text">
                           <strong>{p?.nameFr ?? p?.nameEn ?? `Pokémon n° ${entry.id}`}</strong>
                           <span className="muted small">#{String(entry.id).padStart(4, '0')} · ×{entry.count}</span>
@@ -333,13 +333,14 @@ export function clampTop(top: number, size: number, pageHeight: number): number 
 
 /** Hauteur du contenu de la page, hors mascottes (absolues, donc sans effet sur la hauteur du body). */
 function usePageHeight(): number {
-  const [height, setHeight] = useState(() => Math.max(document.body.offsetHeight, window.innerHeight));
+  // Lire offsetHeight pendant le rendu forcerait une mise en page synchrone au démarrage : on part de la hauteur de la
+  // fenêtre (absente au pré-rendu), et le ResizeObserver donne la vraie hauteur dès sa première notification, après la mise en page.
+  const [height, setHeight] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight));
   useEffect(() => {
     const measure = () => setHeight(Math.max(document.body.offsetHeight, window.innerHeight));
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
     window.addEventListener('resize', measure);
-    measure();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
@@ -348,8 +349,9 @@ function usePageHeight(): number {
   return height;
 }
 
-function shinyArtwork(url: string, id: number): string {
-  return url.includes('/official-artwork/') ? url.replace(/\/(\d+)\.png$/, `/shiny/${id}.png`) : artworkUrl(id);
+/** Les miniatures n'existent qu'en version normale : la version chromatique vient toujours de l'illustration officielle. */
+function shinyArtwork(_url: string, id: number): string {
+  return artworkUrl(id).replace(/\/(\d+)\.png$/, `/shiny/${id}.png`);
 }
 
 export const MusteboueeSwarm = memo(function MusteboueeSwarm() {

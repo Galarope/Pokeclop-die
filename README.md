@@ -12,7 +12,8 @@ Prérequis : Node.js ≥ 18.
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm run build        # typecheck + build de production (dist/)
+npm run build        # typecheck + build de production (dist/) + pré-rendu du squelette de l'accueil
+npm run data         # régénère public/data/pokemon.json et les miniatures (réseau requis, voir ci-dessous)
 npm test             # tests unitaires (vitest)
 npm run coverage:api # mesure la couverture réelle des API (réseau requis)
 ```
@@ -38,7 +39,7 @@ npm run coverage:api # mesure la couverture réelle des API (réseau requis)
 src/
   lib/        http.ts (fetch + retry + ApiError), cache.ts (mémoire + localStorage, TTL, dédup), utils.ts
   domain/     types.ts — modèle de données indépendant des API
-  api/        pokeapi.ts — client PokéAPI (CSV officiels pour la liste, REST pour le détail)
+  api/        pokeapi.ts — client PokéAPI (liste précalculée, CSV officiels en secours, REST pour le détail)
   sources/    types.ts (interface CardSource), tcgdex.ts, index.ts (registre + agrégation)
   hooks/      useAsync, useUrlState, usePokemonList (contexte)
   components/ Layout, SearchBox, Cards, PokemonModal, PokemonCards, Status…
@@ -69,17 +70,18 @@ Les pages Extensions/Cartes utilisent pour l'instant TCGdex directement ; les re
 
 ## Limites connues (vérifiées)
 
-- **Pas de pagination** : tout est affiché sur une page. Performances mesurées (1025 tuiles, ~8800 nœuds DOM, ~43 Mo de heap, défilement fluide) grâce à `content-visibility` et aux images différées. La page Cartes exige au moins un filtre (toutes les cartes d'une langue = ~2 Mo et des milliers de tuiles).
+- **Pas de pagination** : tout est sur une page, mais les tuiles du Pokédex sont ajoutées par tranches au défilement (`useProgressiveList` : ~24 sur téléphone, 48 sur ordinateur, puis 96 à la fois), avec `content-visibility` et images différées. La page Cartes exige au moins un filtre (toutes les cartes d'une langue = ~2 Mo et des milliers de tuiles).
 - **Langues limitées volontairement** à fr/en (`TCGDEX_LANGUAGES`).
 - Rareté, illustrateur et catégorie ne sont que dans le **détail** d'une carte (1 requête/carte) : chargés quand la carte devient visible (`IntersectionObserver`, mis en cache).
 - La **date d'une extension** n'est pas dans la liste REST des extensions. La page Cartes les obtient toutes en une requête au GraphQL de TCGdex, qui ne connaît que les extensions anglaises (mêmes dates en français) ; les exclusivités françaises (3) sont lues dans leur détail. La fiche Pokémon charge la date d'une extension quand sa tuile devient visible.
 - Le filtre type des cartes utilise les types **du JCC** (Eau, Feu…), distincts des types Pokémon. Exclure un type retire aussi les cartes sans type (Dresseurs…) : TCGdex les écarte de toute exclusion.
 - **Rareté minimum** : TCGdex ne classe pas ses raretés. L'échelle à 6 niveaux (commune → secrète, TCG Pocket rangé dessus) est dans `src/sources/tcgdexRarities.ts` ; « Promo » et « Sans rareté » n'y figurent pas. Une rareté que TCGdex ajouterait n'est pas proposée par ce filtre tant qu'elle n'y est pas rangée.
 - **Plage de n° de Pokédex** : TCGdex ne sait pas filtrer une plage, donc une requête par numéro (6 à la fois, jusqu'au n° 1200, `MAX_DEX_NUMBER`). Mesuré : ~3,5 s pour 361 numéros. Ces résultats restent en mémoire, pas dans `localStorage`, qu'une large plage saturerait.
-- La liste du Pokédex est construite depuis les fichiers CSV officiels de PokéAPI, servis par GitHub et mis en cache 7 jours. Cela évite de dépendre de l'endpoint GraphQL bêta, qui renvoie actuellement des erreurs d'autorisation/CORS.
+- La liste du Pokédex est **précalculée** dans `public/data/pokemon.json` (~32 Ko gzip, format compact `packPokemonList`) depuis les fichiers CSV officiels de PokéAPI, avec une miniature WebP 240 px par espèce dans `public/img/pokemon/` (~10 Ko au lieu de 90–200 Ko pour l'illustration). Les deux sont versionnés : relancer `npm run data` pour suivre PokéAPI (nouvelles espèces, corrections ; `--force` régénère toutes les miniatures). Si le fichier manque, le site reconstruit la liste depuis les CSV (8 requêtes, ~210 Ko gzip), comme avant. La fiche garde l'illustration officielle complète.
 - Les noms de formes et conditions d'évolution (objets, lieux) sont affichés tels que fournis (slugs anglais).
 - Pas d'images pour certaines cartes (TCGdex) : « Image non disponible ».
 - **Images de cartes manquantes** : TCGdex n'a pas d'image pour certaines cartes (Pikachu fr : 69/222). Si la même carte existe en anglais avec une image, elle est affichée et signalée « Image de la version anglaise » (29 récupérées sur 69) ; sinon « Image non disponible ». pokemontcg.io a été testé comme source de repli : seuls 14 des 48 ids manquants en anglais correspondent, le reste exigerait un appariement approximatif, donc non fiable.
 - **Promos Méga-Évolution (MEP)** : toutes les cartes sont listées par TCGdex (en 112, fr 80) mais sans champ `image`. Pour 40 des 112 (en), l'asset existe pourtant à `assets.tcgdex.net/{langue}/{série}/{extension}/{n°}` : le site le retrouve et le vérifie (`CardSource.resolveImage`). Pour les 72 autres, l'image n'existe pas chez TCGdex ; pokemontcg.io n'a pas l'extension MEP. Le français en a 32 de moins (80 cartes) : absentes de la source.
+- **Chargement** (Lighthouse mobile, build local, GPU désactivé pour des mesures stables) : score 47 → 99, LCP 6,5 s → 1,4 s, TBT ~2,9 s → ~110 ms, 3,1 Mo → 364 Ko. Leviers : liste et miniatures auto-hébergées et préchargées ; Preact (`preact/compat`, alias dans `vite.config.ts`) à la place de React à la compilation (JS principal 66 → 30 Ko gzip, le code reste écrit pour React) ; squelette de l'accueil pré-rendu dans `index.html` avec le CSS intégré (`scripts/prerender.tsx`), réutilisé tel quel au démarrage ; pas d'animation d'entrée sur la première page (elle retardait le LCP) ; cache long des fichiers statiques (`public/_headers`).
 - **Performances** : tuiles Pokémon mémoïsées avec clic délégué, recherche différée (`useDeferredValue`), `content-visibility` sur les cellules de grille (avec une marge intérieure pour que l'élévation et la lueur au survol ne soient pas coupées). Effets visuels : flou réservé à l'en-tête et aux pop-ups (le fond animé se met en pause quand une pop-up est ouverte), inclinaison 3D des tuiles par un seul écouteur délégué (`useTiltEffect`), animations limitées au survol ou à l'entrée. Mesuré (dev) : ouverture de la pop-up 43 ms, aucune tâche longue au défilement, 1 tâche de 50 ms en filtrant ; après la refonte visuelle (build, headless) : aucune tâche longue en parcourant les 1025 tuiles, pire image 14 ms.
 - **Illustrateurs** : la liste de TCGdex (`/illustrators`) contient quelques valeurs concaténées (ex. `"Big Mama" Tagawa"Big Mama" Tagawa`), telles qu'elles figurent sur les cartes. Elle sert de suggestions sous un champ texte, qui garde la recherche partielle (« Arita » trouve « Mitsuhiro Arita »).

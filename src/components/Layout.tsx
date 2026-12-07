@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useRef } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { Mustebouee } from './Mustebouee';
 import { MusteboueeCounter, MusteboueeSwarm } from './MusteboueeSwarm';
@@ -8,6 +8,11 @@ import { useTiltEffect } from '../hooks/useTiltEffect';
 
 export function Layout() {
   const { pathname } = useLocation();
+  // Pas d'animation d'entrée pour la première page : partant d'une opacité nulle, elle retardait le LCP (le texte
+  // pré-rendu n'est compté qu'une fois visible). Elle rejoue ensuite à chaque navigation.
+  const firstPath = useRef(pathname);
+  const navigated = useRef(false);
+  if (pathname !== firstPath.current) navigated.current = true;
   useTiltEffect();
   return (
     <>
@@ -40,7 +45,7 @@ export function Layout() {
       </header>
       <main id="main" className="container" tabIndex={-1}>
         {/* Clé = chemin : l'animation d'entrée rejoue à chaque changement de page (pas pour les paramètres d'URL). */}
-        <div className="page" key={pathname}>
+        <div className={navigated.current ? 'page page-enter' : 'page'} key={pathname}>
           {/* Les pages secondaires sont chargées à la demande (voir main.tsx). */}
           <Suspense fallback={<Loading label="Chargement de la page…" />}>
             <Outlet />

@@ -9,26 +9,43 @@ import { usePokemonList } from '../hooks/usePokemonList';
 import { useUrlState } from '../hooks/useUrlState';
 import { normalize } from '../lib/utils';
 import { Link } from 'react-router-dom';
+import { thumbUrl } from '../api/pokeapi';
+import { useProgressiveList } from '../hooks/useProgressiveList';
 
 // La fiche (et toute la partie cartes TCGdex qu'elle embarque) est un chunk séparé, préchargé une fois la page affichée.
 const loadPokemonModal = () => import('../components/PokemonModal');
 const PokemonModal = lazy(() => loadPokemonModal().then((m) => ({ default: m.PokemonModal })));
 
-/** Les trois mascottes du site (celles des curseurs) : Axoloto, Mustébouée au centre, Pikachu. */
+/**
+ * Les trois mascottes du site (celles des curseurs) : Axoloto, Mustébouée au centre, Pikachu.
+ * Affichées sans attendre la liste (miniatures locales, Mustébouée préchargée dans index.html) : élément LCP sur ordinateur.
+ */
 const MASCOTS = [
-  { id: 194, className: 'mascot mascot-left' },
-  { id: 418, className: 'mascot mascot-main' },
-  { id: 25, className: 'mascot mascot-right' },
+  { id: 194, className: 'mascot mascot-left', size: 130 },
+  { id: 418, className: 'mascot mascot-main', size: 210 },
+  { id: 25, className: 'mascot mascot-right', size: 130 },
 ];
 
-function Mascots({ data }: { data?: PokemonSummary[] }) {
-  if (!data) return <div className="mascots" aria-hidden="true" />;
+/** Première tranche de tuiles : environ deux écrans (≈ 24 sur un téléphone, 48 au plus sur ordinateur). */
+const FIRST_TILES =
+  typeof window === 'undefined' ? 48 : Math.min(48, Math.max(12, Math.ceil(window.innerWidth / 190) * Math.ceil(window.innerHeight / 260) * 2));
+
+function Mascots() {
   return (
     <div className="mascots" aria-hidden="true">
-      {MASCOTS.map((m) => {
-        const p = data.find((x) => x.id === m.id);
-        return p ? <img key={m.id} className={m.className} src={p.imageUrl} alt="" width={200} height={200} /> : null;
-      })}
+      {MASCOTS.map((m) => (
+        <img
+          key={m.id}
+          className={m.className}
+          src={thumbUrl(m.id)}
+          alt=""
+          width={m.size}
+          height={m.size}
+          // Masquées sur mobile : les deux petites ne sont alors pas téléchargées (lazy), la principale est préchargée.
+          fetchPriority={m.id === 418 ? 'high' : 'low'}
+          loading={m.id === 418 ? undefined : 'lazy'}
+        />
+      ))}
     </div>
   );
 }
@@ -72,6 +89,9 @@ export function PokedexPage() {
     return out;
   }, [searchable, deferredQ, values.gen, values.type]);
 
+  // Tuiles ajoutées par tranches au défilement : quelques dizaines au premier affichage au lieu de 1025.
+  const { visible, sentinel, more } = useProgressiveList(filtered, `${deferredQ}|${values.gen}|${values.type}`, FIRST_TILES);
+
   const onGridClick = (e: React.MouseEvent<HTMLUListElement>) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('button[data-id]')?.dataset.id;
     if (id) set({ p: id }, false);
@@ -85,7 +105,7 @@ export function PokedexPage() {
           <h1>Pokédex</h1>
           <p className="lede">Chaque espèce, ses formes, ses évolutions et toutes ses cartes, en français et en anglais.</p>
         </div>
-        <Mascots data={data} />
+        <Mascots />
       </header>
       <div className="team-actions">
         <Link className="btn" to="/comparer">Comparer des Pokémon</Link>
@@ -110,13 +130,14 @@ export function PokedexPage() {
           </p>
           {filtered.length ? (
             <ul className="grid pokemon-grid" onClick={onGridClick}>
-              {filtered.map((p) => (
+              {visible.map((p) => (
                 <PokemonTile key={p.id} p={p} />
               ))}
             </ul>
           ) : (
             <Empty>Aucun Pokémon ne correspond à ces filtres.</Empty>
           )}
+          {more && <div ref={sentinel} className="grid-sentinel" aria-hidden="true" />}
         </>
       )}
       {openId && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { getPokemonDetail } from '../api/pokeapi';
+import { artworkUrl, getPokemonDetail } from '../api/pokeapi';
 import { PokemonCards } from './PokemonCards';
 import { generationLabel } from '../lib/utils';
 import { pad, TypeBadge, typeVars } from './Pokemon';
@@ -169,7 +169,7 @@ export function PokemonModal({ id, onClose, onSelect }: Props) {
                 {pad(summary.id)}
               </span>
               <div className="poke-hero-art">
-                <img src={summary.imageUrl} alt={summary.nameFr ?? summary.nameEn} width={280} height={280} />
+                <img src={artworkUrl(summary.id)} alt={summary.nameFr ?? summary.nameEn} width={280} height={280} />
               </div>
               <div>
                 <p className="muted num">{pad(summary.id)}</p>

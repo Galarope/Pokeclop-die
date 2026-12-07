@@ -6,11 +6,13 @@
     <meta name="description" content="Pokédex et encyclopédie du JCC Pokémon (PokéAPI + TCGdex)" />
     <meta name="theme-color" content="#6a46ff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#060914" media="(prefers-color-scheme: dark)" />
+    <!-- Téléchargés en parallèle du JS : la liste précalculée des Pokémon et la mascotte (élément LCP, masquée sur mobile). -->
+    <link rel="preload" href="/data/pokemon.json" as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="/img/pokemon/418.webp" as="image" type="image/webp" fetchpriority="high" media="(min-width: 761px)" />
     <link rel="preload" href="/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <!-- Connexions ouvertes pendant le chargement du JS : listes CSV (fetch CORS) et illustrations (images) viennent de GitHub. -->
-    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
-    <link rel="preconnect" href="https://raw.githubusercontent.com" />
+    <!-- Fiche Pokémon (illustrations, PokéAPI) et cartes (TCGdex) : résolus d'avance, connectés à la demande. -->
+    <link rel="dns-prefetch" href="https://raw.githubusercontent.com" />
     <link rel="dns-prefetch" href="https://pokeapi.co" />
     <link rel="dns-prefetch" href="https://api.tcgdex.net" />
     <link rel="dns-prefetch" href="https://assets.tcgdex.net" />
@@ -19,6 +21,10 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Le squelette pré-rendu est celui du Pokédex : sur une autre page, on n'en garde que l'en-tête et le pied de page. -->
+    <script>
+      if (location.pathname !== '/') document.querySelector('#root .page')?.replaceChildren();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -112,7 +112,8 @@ function toStats(rows: { base_stat: number; stat: string }[]): Partial<Record<St
   return out;
 }
 
-async function loadPokemonList(): Promise<PokemonSummary[]> {
+/** Liste complète reconstruite depuis les CSV de PokéAPI (≈ 210 Ko gzip, 8 requêtes) : sert au script de génération et de secours. */
+export async function loadPokemonListFromCsv(): Promise<PokemonSummary[]> {
   const files = await Promise.all(LIST_FILES.map(async (file) => parseCsv(await fetchText(`${CSV}/${file}`))));
   const [species, names, pokemon, pokemonTypes, pokemonStats, types, typeNames, stats] = files;
 
@@ -183,11 +184,105 @@ async function loadPokemonList(): Promise<PokemonSummary[]> {
   });
 }
 
+// ---------- Liste précalculée (public/data/pokemon.json, générée par `npm run data`) ----------
+
+/** Servie par le site lui-même et préchargée dans index.html : une requête de ~25 Ko gzip au lieu de 8 CSV et de leur analyse. */
+export const POKEMON_LIST_URL = '/data/pokemon.json';
+
+/** [id, slug, nom FR, nom EN, génération, évolue de (0 = aucun), drapeaux (1 légendaire, 2 fabuleux), indices de types, taille, poids, stats] */
+type PackedPokemon = [
+  number,
+  string,
+  string | null,
+  string | null,
+  number,
+  number,
+  number,
+  number[],
+  number | null,
+  number | null,
+  (number | null)[],
+];
+
+export interface PackedPokemonList {
+  v: 1;
+  /** [slug, libellé français] */
+  types: [string, string | null][];
+  rows: PackedPokemon[];
+}
+
+export function packPokemonList(list: PokemonSummary[]): PackedPokemonList {
+  const types: PackedPokemonList['types'] = [];
+  const typeIndex = new Map<string, number>();
+  const indexOf = (t: PokemonType) => {
+    let i = typeIndex.get(t.slug);
+    if (i === undefined) {
+      typeIndex.set(t.slug, (i = types.length));
+      types.push([t.slug, t.labelFr ?? null]);
+    }
+    return i;
+  };
+  return {
+    v: 1,
+    types,
+    rows: list.map((p) => [
+      p.id,
+      p.slug,
+      p.nameFr ?? null,
+      p.nameEn ?? null,
+      p.generation,
+      p.evolvesFromId ?? 0,
+      (p.isLegendary ? 1 : 0) | (p.isMythical ? 2 : 0),
+      p.types.map(indexOf),
+      p.height ?? null,
+      p.weight ?? null,
+      STAT_KEYS.map((k) => p.stats[k] ?? null),
+    ]),
+  };
+}
+
+export function unpackPokemonList(packed: PackedPokemonList): PokemonSummary[] {
+  if (packed?.v !== 1 || !Array.isArray(packed.rows)) throw new Error('Liste Pokémon précalculée illisible');
+  const types = packed.types.map(([slug, labelFr]): PokemonType => ({ slug, labelFr: labelFr ?? undefined }));
+  return packed.rows.map(([id, slug, nameFr, nameEn, generation, evolvesFrom, flags, typeIdx, height, weight, stats]) => {
+    const s: Partial<Record<StatKey, number>> = {};
+    STAT_KEYS.forEach((k, i) => {
+      if (stats[i] != null) s[k] = stats[i]!;
+    });
+    return {
+      id,
+      slug,
+      nameFr: nameFr ?? undefined,
+      nameEn: nameEn ?? undefined,
+      generation,
+      evolvesFromId: evolvesFrom || undefined,
+      isLegendary: (flags & 1) === 1,
+      isMythical: (flags & 2) === 2,
+      types: typeIdx.map((i) => types[i]),
+      height: height ?? undefined,
+      weight: weight ?? undefined,
+      stats: s,
+      imageUrl: thumbUrl(id),
+    };
+  });
+}
+
+/** Miniature WebP auto-hébergée (240 px, ~11 Ko) : tuiles, mascottes, icônes. L'illustration complète reste réservée à la fiche. */
+export const thumbUrl = (id: number) => `/img/pokemon/${id}.webp`;
+
 export function getPokemonList(): Promise<PokemonSummary[]> {
   return cached(
-    'pokeapi:list:v4',
-    loadPokemonList,
-    { ttl: TTL.week },
+    'pokeapi:list:static',
+    async () => {
+      try {
+        return unpackPokemonList(await fetchJson<PackedPokemonList>(POKEMON_LIST_URL, { retries: 1 }));
+      } catch {
+        // Fichier absent ou illisible : on reconstruit la liste depuis PokéAPI (miniatures remplacées par les illustrations).
+        return cached('pokeapi:list:v4', loadPokemonListFromCsv, { ttl: TTL.week });
+      }
+    },
+    // Le fichier est déjà dans le cache HTTP : inutile de le dupliquer (≈ 300 Ko) dans localStorage.
+    { ttl: TTL.week, persistent: false },
   );
 }
 
