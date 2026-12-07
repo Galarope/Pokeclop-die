@@ -107,7 +107,7 @@ export function PokedexPage() {
         </div>
         <Mascots />
       </header>
-      <div className="team-actions">
+      <div className="team-actions pokedex-actions">
         <Link className="btn" to="/comparer">Comparer des Pokémon</Link>
         <button type="button" className="btn" disabled={!filtered.length} onClick={() => set({ p: filtered[Math.floor(Math.random() * filtered.length)].id }, false)}>🎲 Pokémon surprise</button>
       </div>

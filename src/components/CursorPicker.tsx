@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { thumbUrl } from '../api/pokeapi';
 import { usePokemonList } from '../hooks/usePokemonList';
 import {
@@ -52,6 +53,10 @@ export function CursorPicker() {
   const [choice, setChoice] = useState<Choice | null>(initial.choice);
   const [size, setSize] = useState(initial.size);
   const [open, setOpen] = useState(false);
+  /** Compteur d'invocations : chaque nouveau choix relance l'animation (pas au chargement de la page). */
+  const [summon, setSummon] = useState(0);
+  /** Pokémon en cours d'invocation au centre de l'écran (retiré à la fin de l'animation). */
+  const [staged, setStaged] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const latest = useRef({ id: choice?.id, size });
@@ -126,6 +131,10 @@ export function CursorPicker() {
 
   const pick = (id: string | null) => {
     setChoice(id ? { id } : null);
+    if (id) {
+      setSummon((n) => n + 1);
+      setStaged(id);
+    }
     close();
   };
 
@@ -146,9 +155,23 @@ export function CursorPicker() {
         title="Choisir le curseur"
         onClick={() => setOpen((o) => !o)}
       >
-        {choice ? <img src={sourceOf(choice.id)} alt="" width={40} height={30} /> : <span className="cursor-none" aria-hidden="true">🖱️</span>}
+        {choice ? (
+          <img key={summon} className={summon ? 'summon' : undefined} src={sourceOf(choice.id)} alt="" width={40} height={30} />
+        ) : (
+          <span className="cursor-none" aria-hidden="true">🖱️</span>
+        )}
         <span className="cursor-caret" aria-hidden="true">▾</span>
       </button>
+      {staged &&
+        createPortal(
+          <div key={summon} className="summon-stage" aria-hidden="true" onAnimationEnd={(e) => e.target === e.currentTarget && setStaged(null)}>
+            <span className="summon-ball" />
+            <span className="summon-flash" />
+            <span className="summon-ring" />
+            <img className={isCustomCursor(staged) ? 'pixel' : undefined} src={sourceOf(staged)} alt="" />
+          </div>,
+          document.body,
+        )}
       {open && <CursorPanel current={choice?.id ?? null} size={size} onResize={resize} onPick={pick} onClose={close} />}
     </div>
   );
