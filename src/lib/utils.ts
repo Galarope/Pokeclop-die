@@ -21,7 +21,7 @@ export async function mapLimit<T, R>(
 }
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-const REGIONS = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
+export const REGIONS = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
 
 export const generationLabel = (g: number) => `Génération ${ROMAN[g] ?? g}${REGIONS[g] ? ` (${REGIONS[g]})` : ''}`;
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { notifyProgress } from '../lib/progress';
 
 const COUNT_KEY = 'pokeclopedie:clicks';
 const STATE_KEY = 'pokeclopedie:mustebouee';
@@ -48,6 +49,7 @@ export function Mustebouee() {
 
   const admit = () => {
     write(STATE_KEY, 'done');
+    notifyProgress();
     ref.current?.close();
     setOpen(false);
   };

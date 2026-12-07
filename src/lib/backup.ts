@@ -1,4 +1,6 @@
-import type { CaughtPokemon } from '../components/MusteboueeSwarm';
+import { ACHIEVEMENTS_KEY, mergeUnlocks, parseUnlocks, type Unlocks } from './achievements';
+import type { CaughtPokemon } from './captures';
+import { CURSOR_KEY, CURSOR_SIZE_KEY, isCursorSize, isCustomCursor, parsePokemonCursor } from './cursor';
 import type { SavedTeam } from './savedTeams';
 
 const FORMAT = 'pokeclopedie-backup';
@@ -13,6 +15,23 @@ interface Backup {
   catches: CaughtPokemon[];
   caught: number;
   encounters: number;
+  /** succès débloqués et leurs dates (facultatif : absent des sauvegardes antérieures) */
+  achievements?: Unlocks;
+  /** curseur choisi (facultatif) */
+  cursor?: CursorSetting;
+}
+
+interface CursorSetting {
+  id: string;
+  size?: number;
+}
+
+/** Curseur d'une sauvegarde : ignoré (plutôt que refusé) s'il est mal formé, ce n'est qu'une préférence. */
+function parseCursor(raw: unknown): CursorSetting | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { id, size } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || (!isCustomCursor(id) && !parsePokemonCursor(id))) return undefined;
+  return typeof size === 'number' && isCursorSize(size) ? { id, size } : { id };
 }
 
 function isCount(value: unknown): value is number {
@@ -51,7 +70,18 @@ export function parseBackup(text: string): Backup {
     return { id: c.id, count: c.count, shinyCount: c.shinyCount, firstCaughtAt: c.firstCaughtAt, lastCaughtAt: c.lastCaughtAt };
   });
   if (raw.caught < catches.reduce((sum, c) => sum + c.count, 0)) throw new Error('Total de captures invalide dans la sauvegarde.');
-  return { format: FORMAT, version: 1, teams, catches, caught: raw.caught, encounters: raw.encounters };
+  const achievements = parseUnlocks(raw.achievements);
+  const cursor = parseCursor(raw.cursor);
+  return {
+    format: FORMAT,
+    version: 1,
+    teams,
+    catches,
+    caught: raw.caught,
+    encounters: raw.encounters,
+    ...(Object.keys(achievements).length ? { achievements } : {}),
+    ...(cursor ? { cursor } : {}),
+  };
 }
 
 export function mergeCatches(existing: CaughtPokemon[], incoming: CaughtPokemon[]): CaughtPokemon[] {
@@ -71,7 +101,10 @@ export function exportBackup(teams: SavedTeam[]): string {
   const catches: unknown = JSON.parse(localStorage.getItem(DEX_KEY) ?? '[]');
   const caught = Number(localStorage.getItem(CAUGHT_KEY) ?? '0');
   const encounters = Number(localStorage.getItem(ENCOUNTERS_KEY) ?? '0');
-  const text = JSON.stringify({ format: FORMAT, version: 1, teams, catches, caught, encounters }, null, 2);
+  const achievements = parseUnlocks(JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) ?? '{}'));
+  const cursorId = localStorage.getItem(CURSOR_KEY);
+  const cursor = cursorId ? parseCursor({ id: cursorId, size: Number(localStorage.getItem(CURSOR_SIZE_KEY)) }) : undefined;
+  const text = JSON.stringify({ format: FORMAT, version: 1, teams, catches, caught, encounters, achievements, ...(cursor ? { cursor } : {}) }, null, 2);
   parseBackup(text);
   return text;
 }
@@ -88,6 +121,15 @@ export function importBackup(backup: Backup, teams: SavedTeam[]): { teams: numbe
     [CAUGHT_KEY, String(caught)],
     [ENCOUNTERS_KEY, String(Math.max(existing.encounters, backup.encounters, caught))],
   ];
+  // Succès : union, date la plus ancienne. Rien n'est écrit s'il n'y a rien à fusionner, pour ne pas priver le premier
+  // calcul des succès de son marquage « rétroactif ».
+  const achievements = mergeUnlocks(existing.achievements ?? {}, backup.achievements ?? {});
+  if (Object.keys(achievements).length) updates.push([ACHIEVEMENTS_KEY, JSON.stringify(achievements)]);
+  // Curseur : c'est une préférence, celle de l'appareil gagne ; on ne l'importe que s'il n'en a pas.
+  if (backup.cursor && !localStorage.getItem(CURSOR_KEY)) {
+    updates.push([CURSOR_KEY, backup.cursor.id]);
+    if (backup.cursor.size) updates.push([CURSOR_SIZE_KEY, String(backup.cursor.size)]);
+  }
   const previous = updates.map(([key]) => [key, localStorage.getItem(key)] as const);
   try {
     for (const [key, value] of updates) localStorage.setItem(key, value);

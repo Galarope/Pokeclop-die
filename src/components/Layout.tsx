@@ -1,7 +1,9 @@
 import { Suspense, useRef } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { Mustebouee } from './Mustebouee';
-import { MusteboueeCounter, MusteboueeSwarm } from './MusteboueeSwarm';
+import { CaptureCounter } from './CaptureDex';
+import { WildPokemon } from './WildPokemon';
+import { QuickSearch } from './QuickSearch';
 import { CursorPicker } from './CursorPicker';
 import { Loading } from './Status';
 import { useTiltEffect } from '../hooks/useTiltEffect';
@@ -35,7 +37,8 @@ export function Layout() {
             <NavLink to="/regions">Régions</NavLink>
             <NavLink to="/equipe">Équipe & types</NavLink>
           </nav>
-          <MusteboueeCounter />
+          <QuickSearch />
+          <CaptureCounter />
           <CursorPicker />
           <a className="kofi-link" href="https://ko-fi.com/galarope" target="_blank" rel="noopener noreferrer" title="Me soutenir sur Ko-fi">
             <span aria-hidden="true">☕</span> <span className="kofi-label">Ko-fi</span>
@@ -59,7 +62,7 @@ export function Layout() {
         </p>
       </footer>
       <Mustebouee />
-      <MusteboueeSwarm />
+      <WildPokemon />
     </>
   );
 }

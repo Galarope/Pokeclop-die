@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTeamName, useSavedTeams } from '../lib/savedTeams';
-import { Link } from 'react-router-dom';
-import { TYPES, TYPE_FR, effectiveness, type TypeSlug } from '../data/typeChart';
+import { Link, useSearchParams } from 'react-router-dom';
+import { TYPES, TYPE_FR, effectiveness } from '../data/typeChart';
 import type { PokemonSummary } from '../domain/types';
 import { usePokemonList } from '../hooks/usePokemonList';
 import { Loading, ErrorBox } from '../components/Status';
-import { TypeBadge, pad, typeVars } from '../components/Pokemon';
 import { TeamRecommendations } from '../components/TeamRecommendations';
 import { exportBackup, importBackup, parseBackup } from '../lib/backup';
+import { NAME_PARAM, parseTeamName, parseTeamParam, TEAM_PARAM } from '../lib/teamLink';
+import { ShareTeamButton, TeamCards, TeamImageButton, TeamWeaknesses } from '../components/TeamParts';
+import { TeamBuilderDialog, type TeamDraft } from '../components/TeamBuilder';
 
 const GENERATIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -198,28 +200,7 @@ function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave:
         </p>
       )}
 
-      {team.length > 0 && (
-        <ul className="grid team-grid" aria-label="Équipe générée">
-          {team.map((p) => (
-            <li key={p.id} className="tile team-card typed" style={typeVars(p.types)}>
-              <span className="muted num">{pad(p.id)}</span>
-              <img src={p.imageUrl} alt="" width={120} height={120} />
-              <strong>
-                <Link to={`/?p=${p.id}`}>{p.nameFr ?? p.nameEn ?? p.slug}</Link>
-              </strong>
-              <span className="badges">
-                {p.types.map((t) => (
-                  <TypeBadge key={t.slug} type={t} />
-                ))}
-              </span>
-              <span className="muted small">Génération {p.generation}</span>
-              <button type="button" className="btn small-btn" aria-pressed={locked.includes(p.id)} onClick={() => setLocked((l) => toggle(l, p.id))}>
-                {locked.includes(p.id) ? '🔒 Verrouillé' : '🔓 Verrouiller'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {team.length > 0 && <TeamCards team={team} label="Équipe générée" locked={locked} onToggleLock={(id) => setLocked((l) => toggle(l, id))} />}
       {team.length > 0 && <TeamWeaknesses team={team} />}
       {team.length > 0 && <TeamRecommendations team={team} pokemon={pokemon} />}
       {team.length > 0 && (
@@ -246,6 +227,8 @@ function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave:
           <button type="submit" className="btn">
             💾 Sauvegarder l’équipe
           </button>
+          <ShareTeamButton ids={team.map((p) => p.id)} name={saveName} />
+          <TeamImageButton team={team} name={saveName} />
           {saved && <span role="status">Équipe sauvegardée ✔</span>}
         </form>
       )}
@@ -276,7 +259,7 @@ function GeneratorDialog({ pokemon, onSave, onClose }: { pokemon: PokemonSummary
   );
 }
 
-function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnType<typeof useSavedTeams> }) {
+function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: ReturnType<typeof useSavedTeams>; onEdit: (draft: TeamDraft) => void }) {
   const byId = useMemo(() => new Map(pokemon.map((p) => [p.id, p])), [pokemon]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
@@ -305,7 +288,7 @@ function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnTy
         const backup = parseBackup(text);
         const merged = importBackup(backup, api.teams);
         api.reload();
-        setMessage({ ok: true, text: `Sauvegarde fusionnée : ${merged.teams} nouvelle(s) équipe(s) et captures mises à jour.` });
+        setMessage({ ok: true, text: `Sauvegarde fusionnée : ${merged.teams} nouvelle(s) équipe(s), captures et succès mis à jour.` });
       }
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : 'Fichier illisible.' });
@@ -326,7 +309,7 @@ function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnTy
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
         </div>
-        <p className="muted small">Sauvegarde des équipes et captures. L’import fusionne les équipes par identifiant et conserve le plus grand nombre de captures par espèce.</p>
+        <p className="muted small">Sauvegarde des équipes, captures, succès et curseur. L’import fusionne les équipes par identifiant, conserve le plus grand nombre de captures par espèce et la date la plus ancienne de chaque succès ; le curseur n’est repris que si aucun n’est choisi ici.</p>
       </div>
       {message && (
         <p className="status" role={message.ok ? 'status' : 'alert'}>
@@ -339,6 +322,7 @@ function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnTy
           <li key={t.id} className="trainer">
             <div className="saved-row">
               <input
+                key={t.name}
                 type="text"
                 className="saved-name"
                 aria-label="Nom de l’équipe"
@@ -352,8 +336,13 @@ function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnTy
                 }}
               />
               <span className="muted small">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</span>
-              <button type="button" className="btn small-btn btn-danger"               onClick={() => window.confirm(`Supprimer « ${t.name} » ?`) && api.remove(t.id)}>
-                              🗑 
+              <button type="button" className="btn small-btn" onClick={() => onEdit({ id: t.id, name: t.name, members: t.members })}>
+                ✏️ Modifier
+              </button>
+              <ShareTeamButton ids={t.members} name={t.name} className="btn small-btn" />
+              <TeamImageButton team={t.members.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))} name={t.name} className="btn small-btn" />
+              <button type="button" className="btn small-btn btn-danger" aria-label={`Supprimer « ${t.name} »`} onClick={() => window.confirm(`Supprimer « ${t.name} » ?`) && api.remove(t.id)}>
+                🗑
               </button>
             </div>
             <ul className="team">
@@ -377,45 +366,97 @@ function SavedTeams({ pokemon, api }: { pokemon: PokemonSummary[]; api: ReturnTy
   );
 }
 
-function TeamsSection({ pokemon }: { pokemon: PokemonSummary[] }) {
-  const api = useSavedTeams();
-  const [open, setOpen] = useState(false);
+/** Équipe reçue par lien (/equipe?t=…) : aperçu, analyse et ajout à « Mes équipes ». */
+function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[]) => void; onEdit: (draft: TeamDraft) => void }) {
+  const [params, setParams] = useSearchParams();
+  const [added, setAdded] = useState<string>();
+  const byId = useMemo(() => new Map(pokemon.map((p) => [p.id, p])), [pokemon]);
+  const raw = params.get(TEAM_PARAM);
+  if (raw === null || !pokemon.length) return null;
+  const ids = parseTeamParam(raw, (id) => byId.has(id));
+  const team = ids.map((id) => byId.get(id)!);
+  const name = parseTeamName(params.get(NAME_PARAM));
+  const close = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(TEAM_PARAM);
+        next.delete(NAME_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+
   return (
-    <>
-      <p>
-        <button type="button" className="btn primary" disabled={!pokemon.length} onClick={() => setOpen(true)}>
-          🎲 Générer une équipe aléatoire
-        </button>
-      </p>
-      <SavedTeams pokemon={pokemon} api={api} />
-      {open && <GeneratorDialog pokemon={pokemon} onSave={api.save} onClose={() => setOpen(false)} />}
-    </>
+    <section className="shared-team" aria-labelledby="shared-title">
+      <div className="saved-head">
+        <h2 id="shared-title">Équipe partagée{name ? ` : « ${name} »` : ''}</h2>
+        <div className="team-actions">
+          {team.length > 0 && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={added === raw}
+              onClick={() => {
+                onSave(name ?? '', ids);
+                setAdded(raw);
+              }}
+            >
+              {added === raw ? '✔ Ajoutée à mes équipes' : '💾 Ajouter à mes équipes'}
+            </button>
+          )}
+          {team.length > 0 && (
+            <button type="button" className="btn" onClick={() => onEdit({ name: name ?? '', members: ids })}>
+              ✏️ Modifier une copie
+            </button>
+          )}
+          {team.length > 0 && <TeamImageButton team={team} name={name} />}
+          <button type="button" className="btn" onClick={close}>
+            ✕ Fermer
+          </button>
+        </div>
+      </div>
+      {team.length ? (
+        <>
+          <TeamCards team={team} label={name ? `Équipe partagée « ${name} »` : 'Équipe partagée'} />
+          <TeamWeaknesses team={team} />
+          <TeamRecommendations team={team} pokemon={pokemon} />
+        </>
+      ) : (
+        <p className="status" role="alert">
+          Ce lien ne contient aucun Pokémon reconnu.
+        </p>
+      )}
+    </section>
   );
 }
 
-/** Pour chaque type d'attaque : combien de membres le craignent (×2 ou plus) et combien y résistent (×0,5 ou moins). */
-function TeamWeaknesses({ team }: { team: PokemonSummary[] }) {
-  const rows = TYPES.map((atk) => {
-    let weak = 0;
-    let resist = 0;
-    for (const p of team) {
-      const m = typesOf(p).reduce((acc, d) => acc * (TYPES.includes(d as TypeSlug) ? effectiveness(atk, d as TypeSlug) : 1), 1);
-      if (m > 1) weak++;
-      else if (m < 1) resist++;
-    }
-    return { atk, weak, resist };
-  });
+function TeamsSection({ pokemon }: { pokemon: PokemonSummary[] }) {
+  const api = useSavedTeams();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<TeamDraft>();
   return (
-    <div className="team-weak">
-      <h3>Faiblesses de l’équipe</h3>
-      <ul className="chips">
-        {rows.map((r) => (
-          <li key={r.atk} className={r.weak > r.resist ? 'danger' : undefined} title={`${r.weak} faible(s), ${r.resist} résistant(s)`}>
-            <span className={`type type-${r.atk}`}>{TYPE_FR[r.atk]}</span> ⚠ {r.weak} · 🛡 {r.resist}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <SharedTeam pokemon={pokemon} onSave={api.save} onEdit={setDraft} />
+      <p className="team-actions">
+        <button type="button" className="btn primary" disabled={!pokemon.length} onClick={() => setDraft({ name: '', members: [] })}>
+          ✏️ Créer une équipe
+        </button>
+        <button type="button" className="btn" disabled={!pokemon.length} onClick={() => setOpen(true)}>
+          🎲 Générer une équipe aléatoire
+        </button>
+      </p>
+      <SavedTeams pokemon={pokemon} api={api} onEdit={setDraft} />
+      {open && <GeneratorDialog pokemon={pokemon} onSave={api.save} onClose={() => setOpen(false)} />}
+      {draft && (
+        <TeamBuilderDialog
+          pokemon={pokemon}
+          initial={draft}
+          onSave={(d) => (d.id ? api.update(d.id, d.name, d.members) : api.save(d.name, d.members))}
+          onClose={() => setDraft(undefined)}
+        />
+      )}
+    </>
   );
 }
 
@@ -485,7 +526,7 @@ export function TeamPage() {
       <header className="page-hero">
         <p className="eyebrow">Stratégie</p>
         <h1>Équipe et types</h1>
-        <p className="lede">Générez une équipe aléatoire selon vos règles, gardez vos préférées et vérifiez ses faiblesses.</p>
+        <p className="lede">Composez votre équipe ou générez-la selon vos règles, vérifiez ses faiblesses, puis partagez-la par lien ou en image.</p>
       </header>
       {loading && <Loading label="Chargement du Pokédex…" />}
       {error && <ErrorBox error={error} onRetry={reload} />}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { notifyProgress } from './progress';
 
 export interface SavedTeam {
   id: string;
@@ -50,6 +51,7 @@ export function useSavedTeams() {
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(teams));
+      notifyProgress();
     } catch {
       /* stockage plein ou indisponible : les équipes restent en mémoire pour la session */
     }
@@ -59,6 +61,12 @@ export function useSavedTeams() {
     setTeams((l) => [...l, { id: crypto.randomUUID(), name: name.trim() || `Équipe ${l.length + 1}`, createdAt: new Date().toISOString(), members }]);
   }, []);
   const remove = useCallback((id: string) => setTeams((l) => l.filter((t) => t.id !== id)), []);
+  /** Remplace les membres (et le nom, s'il n'est pas vide) d'une équipe existante. */
+  const update = useCallback(
+    (id: string, name: string, members: number[]) =>
+      setTeams((l) => l.map((t) => (t.id === id ? { ...t, name: resolveTeamName(name, t.name), members: members.slice(0, 6) } : t))),
+    [],
+  );
   const rename = useCallback((id: string, name: string) => setTeams((l) => l.map((t) => (t.id === id ? { ...t, name: resolveTeamName(name, t.name) } : t))), []);
 
   const exportJson = useCallback(() => JSON.stringify({ format: FORMAT, version: 1, teams }, null, 2), [teams]);
@@ -79,5 +87,5 @@ export function useSavedTeams() {
 
   const reload = useCallback(() => setTeams(load()), []);
 
-  return { teams, save, remove, rename, exportJson, importJson, reload };
+  return { teams, save, update, remove, rename, exportJson, importJson, reload };
 }

@@ -4,7 +4,8 @@ import { TYPE_FR } from '../data/typeChart';
 import type { PokemonSummary } from '../domain/types';
 import { recommendTeam } from '../lib/teamAnalysis';
 
-export function TeamRecommendations({ team, pokemon }: { team: PokemonSummary[]; pokemon: PokemonSummary[] }) {
+/** `onPick` (éditeur d'équipe) : chaque suggestion reçoit un bouton pour l'ajouter directement. */
+export function TeamRecommendations({ team, pokemon, onPick }: { team: PokemonSummary[]; pokemon: PokemonSummary[]; onPick?: (p: PokemonSummary) => void }) {
   // L'analyse parcourt les 1025 espèces : recalculée seulement quand la composition change (le tableau `team` est souvent recréé).
   const teamKey = team.map((p) => p.id).join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -25,6 +26,14 @@ export function TeamRecommendations({ team, pokemon }: { team: PokemonSummary[];
               {' — '}{coverage.length ? `couvre ${coverage.map((t) => TYPE_FR[t]).join(', ')}` : ''}
               {coverage.length && resistance.length ? ' ; ' : ''}
               {resistance.length ? `résiste à ${resistance.map((t) => TYPE_FR[t]).join(', ')}` : ''}
+              {onPick && team.length < 6 && (
+                <>
+                  {' '}
+                  <button type="button" className="btn small-btn" onClick={() => onPick(p)} aria-label={`Ajouter ${p.nameFr ?? p.nameEn ?? p.slug} à l’équipe`}>
+                    + Ajouter
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>

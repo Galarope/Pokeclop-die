@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TypeBadge } from '../components/Pokemon';
+import { StatRadar } from '../components/StatRadar';
 import { ErrorBox, Loading } from '../components/Status';
 import { TYPE_FR } from '../data/typeChart';
 import { STAT_KEYS, type PokemonSummary, type StatKey } from '../domain/types';
@@ -41,6 +42,7 @@ export function ComparePage() {
             <Selector label="Second Pokémon" all={data} value={right} onChange={setRight} />
           </div>
           <p className="muted small">Statistiques de base et types des espèces ; les talents et formes ne sont pas pris en compte.</p>
+          <StatRadar pokemon={selected} />
           <div className="chart-scroll">
             <table className="compare-table">
               <caption className="sr-only">Comparaison des Pokémon</caption>

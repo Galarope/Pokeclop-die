@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCache } from './lib/cache';
 import { applyPatch, shouldReplaceHistory } from './hooks/useUrlState';
 import { resolveTeamName } from './lib/savedTeams';
-import { clampTop, isCaught, MAX_DELAY_MS, MIN_DELAY_MS, nextSpawnDelay, parseCaughtDex, pickSpecies, randomLeft, rollRarity, speciesRarity, viewCaught } from './components/MusteboueeSwarm';
+import { clampTop, isCaught, MAX_DELAY_MS, MIN_DELAY_MS, nextSpawnDelay, parseCaughtDex, pickSpecies, randomLeft, rollRarity, speciesRarity, viewCaught } from './lib/captures';
 import { buildCardsUrl, MAX_DEX_NUMBER, tcgdex } from './sources/tcgdex';
 import type { CardBrief } from './domain/types';
 
@@ -32,7 +32,7 @@ describe('noms d\'équipe', () => {
   });
 });
 
-describe('mustébouées', () => {
+describe('captures de Pokémon sauvages', () => {
   it('capture 80 % des Pokémon ordinaires et garantit shinies, légendaires et fabuleux', () => {
     for (const rarity of ['commun', 'peu-commun', 'rare', 'épique'] as const) {
       expect(Array.from({ length: 100 }, (_, i) => isCaught(false, rarity, i / 100)).filter(Boolean)).toHaveLength(80);
@@ -56,7 +56,8 @@ describe('mustébouées', () => {
     expect(rollRarity(0)).toBe('commun');
     expect(rollRarity(0.6)).toBe('peu-commun');
     expect(rollRarity(0.85)).toBe('rare');
-    expect(rollRarity(0.95)).toBe('épique');
+    expect(rollRarity(0.984)).toBe('rare');
+    expect(rollRarity(0.985)).toBe('épique');
     expect(rollRarity(0.99)).toBe('légendaire');
     expect(rollRarity(0.999)).toBe('fabuleux');
   });

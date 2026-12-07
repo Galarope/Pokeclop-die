@@ -3,6 +3,11 @@ import type { CardBrief, CardDetail, PokemonSummary } from './domain/types';
 import { mergeCatches, parseBackup, exportBackup, importBackup } from './lib/backup';
 import { sortCards } from './lib/cardSort';
 import { recommendTeam, weaknesses } from './lib/teamAnalysis';
+import { isCustomCursor, parsePokemonCursor, pokemonCursorId } from './lib/cursor';
+import { searchIndex, searchPokemon } from './lib/search';
+import { parseCaughtDex, rollRarity, totalCaught } from './lib/captures';
+import { ACHIEVEMENTS, mergeUnlocks, parseUnlocks, syncAchievements, type AchievementContext } from './lib/achievements';
+import { parseTeamName, parseTeamParam, teamSearch } from './lib/teamLink';
 
 const pokemon = (id: number, ...types: string[]): PokemonSummary => ({
   id, slug: `pokemon-${id}`, generation: 1, stats: {}, imageUrl: '', types: types.map((slug) => ({ slug })),
@@ -108,5 +113,170 @@ describe('sauvegarde fusionnée', () => {
     expect([...store.entries()]).toEqual(before);
     importBackup(backup, []);
     expect(store.get('pokeclopedie:v2:caught')).toBe('5');
+  });
+});
+
+describe('curseur Pokémon', () => {
+  const named = (id: number, nameFr: string, nameEn: string): PokemonSummary => ({ ...pokemon(id), nameFr, nameEn });
+  const index = searchIndex([named(25, 'Pikachu', 'Pikachu'), named(26, 'Raichu', 'Raichu'), named(133, 'Évoli', 'Eevee'), named(172, 'Pichu', 'Pichu')]);
+
+  it('cherche par nom FR/EN sans accents, préfixes en premier', () => {
+    expect(searchPokemon(index, 'evoli', 10).map((p) => p.id)).toEqual([133]);
+    expect(searchPokemon(index, 'eev', 10).map((p) => p.id)).toEqual([133]);
+    expect(searchPokemon(index, 'chu', 10).map((p) => p.id)).toEqual([25, 26, 172]);
+    expect(searchPokemon(index, 'pi', 10).map((p) => p.id)).toEqual([25, 172]);
+  });
+
+  it('cherche par numéro, limite les résultats et ignore une saisie vide', () => {
+    expect(searchPokemon(index, '#2', 10).map((p) => p.id)).toEqual([25, 26]);
+    expect(searchPokemon(index, 'chu', 2)).toHaveLength(2);
+    expect(searchPokemon(index, '  ', 10)).toEqual([]);
+  });
+
+  it('lit les identifiants stockés', () => {
+    expect(parsePokemonCursor(pokemonCursorId(25))).toBe(25);
+    expect(parsePokemonCursor('pikachu')).toBeUndefined();
+    expect(isCustomCursor('axoloto')).toBe(true);
+  });
+});
+
+describe('captures : données', () => {
+  it('fusionne les doublons d\'une même espèce dans le Pokédex des captures', () => {
+    const dex = parseCaughtDex(JSON.stringify([
+      { id: 25, count: 2, shinyCount: 1, firstCaughtAt: '2026-02-01T00:00:00.000Z', lastCaughtAt: '2026-02-03T00:00:00.000Z' },
+      { id: 25, count: 1, shinyCount: 0, firstCaughtAt: '2026-01-01T00:00:00.000Z', lastCaughtAt: '2026-01-05T00:00:00.000Z' },
+    ]));
+    expect(dex).toEqual([{ id: 25, count: 3, shinyCount: 1, firstCaughtAt: '2026-01-01T00:00:00.000Z', lastCaughtAt: '2026-02-03T00:00:00.000Z' }]);
+    expect(totalCaught(dex)).toBe(3);
+  });
+
+  it('rend chaque espèce épique plus rare qu\'une espèce rare (12 épiques contre 210 rares)', () => {
+    const share = (from: number, to: number, species: number) => (to - from) / species;
+    const rare = share(0.85, 0.985, 210);
+    const epic = share(0.985, 0.99, 12);
+    const legendary = share(0.99, 0.999, 71);
+    expect(rollRarity(0.9849)).toBe('rare');
+    expect(rollRarity(0.989)).toBe('épique');
+    expect(epic).toBeLessThan(rare);
+    expect(legendary).toBeLessThan(epic);
+  });
+});
+
+describe('succès', () => {
+  const at = (day: number) => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`;
+  const species = (id: number, extra: Partial<PokemonSummary> = {}): PokemonSummary => ({ ...pokemon(id, 'water'), ...extra });
+  const list = [
+    species(1),
+    species(2, { evolvesFromId: 1 }),
+    species(3, { evolvesFromId: 2, types: [{ slug: 'fire' }] }),
+    species(150, { isLegendary: true }),
+    species(418),
+  ];
+  const context = (dex: { id: number; count?: number; shiny?: number; first: string }[], extra: Partial<AchievementContext> = {}): AchievementContext => ({
+    dex: dex.map((d) => ({ id: d.id, count: d.count ?? 1, shinyCount: d.shiny ?? 0, firstCaughtAt: d.first, lastCaughtAt: d.first })),
+    list,
+    byId: new Map(list.map((p) => [p.id, p])),
+    encounters: 0,
+    savedTeams: 0,
+    admitted: false,
+    ...extra,
+  });
+
+  it('débloque rétroactivement au premier passage, avec la date retrouvée dans l\'historique', () => {
+    const c = context([{ id: 1, first: at(3) }, { id: 2, first: at(5) }, { id: 3, first: at(9) }, { id: 418, first: at(2) }]);
+    const first = syncAchievements(c, null, at(20));
+    expect(first.fresh).toEqual([]);
+    expect(first.unlocks['total-1']).toEqual({ at: at(2), retro: true });
+    expect(first.unlocks['family']).toEqual({ at: at(9), retro: true });
+    expect(first.unlocks['mustebouee']).toEqual({ at: at(2), retro: true });
+    expect(first.unlocks['rarity-legendary']).toBeUndefined();
+    expect(first.retro).toBe(Object.keys(first.unlocks).length);
+  });
+
+  it('annonce ensuite les nouveaux succès et ne retire jamais un succès acquis', () => {
+    const before = syncAchievements(context([{ id: 1, first: at(1) }]), null, at(2)).unlocks;
+    const next = syncAchievements(context([{ id: 1, first: at(1) }, { id: 150, first: at(4) }]), before, at(4));
+    expect(next.fresh.map((a) => a.id)).toContain('rarity-legendary');
+    expect(next.unlocks['rarity-legendary']).toEqual({ at: at(4) });
+    const empty = syncAchievements(context([]), next.unlocks, at(5));
+    expect(empty.unlocks['rarity-legendary']).toBeDefined();
+    expect(empty.changed).toBe(false);
+  });
+
+  it('suit la progression des objectifs chiffrés', () => {
+    const c = context([{ id: 1, count: 7, shiny: 1, first: at(1) }]);
+    expect(ACHIEVEMENTS.find((a) => a.id === 'total-10')!.progress(c)).toEqual([7, 10]);
+    expect(ACHIEVEMENTS.find((a) => a.id === 'shiny-1')!.progress(c)).toEqual([1, 1]);
+    expect(ACHIEVEMENTS.find((a) => a.id === 'species-all')!.progress(c)).toEqual([1, list.length]);
+  });
+});
+
+describe('lien de partage d\'équipe', () => {
+  it('encode les membres et le nom', () => {
+    expect(teamSearch([25, 6, 9], 'Mon équipe')).toBe('?t=25-6-9&n=Mon+%C3%A9quipe');
+    expect(teamSearch([1, 2, 3, 4, 5, 6, 7])).toBe('?t=1-2-3-4-5-6');
+  });
+
+  it('ignore les n° inconnus ou invalides et limite à 6 membres', () => {
+    const known = (id: number) => id <= 1025;
+    expect(parseTeamParam('25-6-abc-99999-0-9', known)).toEqual([25, 6, 9]);
+    expect(parseTeamParam('1-2-3-4-5-6-7-8', known)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(parseTeamParam(null, known)).toEqual([]);
+    expect(parseTeamName('  ')).toBeUndefined();
+  });
+});
+
+describe('recherche', () => {
+  it('accepte les n° avec zéros devant', () => {
+    const index = searchIndex([pokemon(25), pokemon(250), pokemon(2)]);
+    expect(searchPokemon(index, '#0025', 5).map((p) => p.id)).toEqual([25, 250]);
+  });
+});
+
+describe('sauvegarde : succès et curseur', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubStore = (entries: [string, string][]) => {
+    const store = new Map(entries);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    });
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    return store;
+  };
+
+  it('fusionne les succès en gardant la date la plus ancienne et ignore les identifiants inconnus', () => {
+    const a = { 'total-1': { at: '2026-03-01T00:00:00.000Z' }, 'shiny-1': { retro: true as const } };
+    const b = parseUnlocks({ 'total-1': { at: '2026-01-01T00:00:00.000Z' }, 'shiny-1': { at: '2026-02-01T00:00:00.000Z' }, inconnu: { at: '2026-01-01T00:00:00.000Z' } });
+    expect(b).not.toHaveProperty('inconnu');
+    expect(mergeUnlocks(a, b)).toEqual({ 'total-1': { at: '2026-01-01T00:00:00.000Z' }, 'shiny-1': { at: '2026-02-01T00:00:00.000Z' } });
+  });
+
+  it('exporte puis réimporte succès et curseur, sans écraser le curseur déjà choisi', () => {
+    const store = stubStore([
+      ['pokeclopedie:achievements', JSON.stringify({ 'species-10': { at: '2026-01-02T00:00:00.000Z' } })],
+      ['pokeclopedie:cursor', 'p:25'],
+      ['pokeclopedie:cursor-size', '56'],
+    ]);
+    const backup = parseBackup(exportBackup([]));
+    expect(backup.achievements).toEqual({ 'species-10': { at: '2026-01-02T00:00:00.000Z' } });
+    expect(backup.cursor).toEqual({ id: 'p:25', size: 56 });
+
+    store.clear();
+    importBackup(backup, []);
+    expect(JSON.parse(store.get('pokeclopedie:achievements')!)).toEqual({ 'species-10': { at: '2026-01-02T00:00:00.000Z' } });
+    expect(store.get('pokeclopedie:cursor')).toBe('p:25');
+    expect(store.get('pokeclopedie:cursor-size')).toBe('56');
+
+    store.set('pokeclopedie:cursor', 'axoloto');
+    importBackup(backup, []);
+    expect(store.get('pokeclopedie:cursor')).toBe('axoloto');
+  });
+
+  it('accepte les anciennes sauvegardes sans succès ni curseur et ignore un curseur invalide', () => {
+    const old = { format: 'pokeclopedie-backup', version: 1, teams: [], catches: [], caught: 0, encounters: 0 };
+    expect(parseBackup(JSON.stringify(old))).not.toHaveProperty('achievements');
+    expect(parseBackup(JSON.stringify({ ...old, cursor: { id: '<script>' } }))).not.toHaveProperty('cursor');
   });
 });
