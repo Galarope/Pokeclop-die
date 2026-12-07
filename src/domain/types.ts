@@ -26,6 +26,12 @@ export interface PokemonSummary {
   weight?: number;
   stats: Partial<Record<StatKey, number>>;
   imageUrl: string;
+  /** talents dans l'ordre des emplacements (talent caché en dernier) ; absent si inconnus */
+  abilities?: PokemonAbility[];
+  /** formes alternatives utiles en combat (Méga, régionales, Motisma…) ; chacune a son propre `id` (n° PokéAPI ≥ 10001) */
+  varieties?: PokemonSummary[];
+  /** sur une forme alternative uniquement : n° national de l'espèce */
+  speciesId?: number;
 }
 
 export interface PokemonAbility {

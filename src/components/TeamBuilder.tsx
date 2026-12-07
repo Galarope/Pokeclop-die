@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { PokemonSummary } from '../domain/types';
+import { abilityLabel, clampAbility, formsOf, indexWithForms, speciesIdOf } from '../lib/forms';
 import { searchIndex, searchPokemon } from '../lib/search';
 import { TypeBadge, pad, typeVars } from './Pokemon';
 import { ShareTeamButton, TeamImageButton, TeamWeaknesses } from './TeamParts';
@@ -12,7 +13,15 @@ export interface TeamDraft {
   /** équipe sauvegardée en cours de modification (absent : nouvelle équipe) */
   id?: string;
   name: string;
+  /** n° des membres (forme alternative : son n° PokéAPI ≥ 10001) */
   members: number[];
+  /** talent choisi pour chaque membre (indice ; 0 ou absent : le premier) */
+  abilities?: number[];
+}
+
+interface Slot {
+  id: number;
+  ability: number;
 }
 
 interface Props {
@@ -27,14 +36,24 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
   const ref = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
-  const byId = useMemo(() => new Map(pokemon.map((p) => [p.id, p])), [pokemon]);
-  const [members, setMembers] = useState<number[]>(() => (initial?.members ?? []).filter((id) => byId.has(id)).slice(0, MAX_MEMBERS));
+  const byId = useMemo(() => indexWithForms(pokemon), [pokemon]);
+  const [slots, setSlots] = useState<Slot[]>(() =>
+    (initial?.members ?? [])
+      .flatMap((id, i) => {
+        const p = byId.get(id);
+        return p ? [{ id, ability: clampAbility(p, initial?.abilities?.[i]) }] : [];
+      })
+      .slice(0, MAX_MEMBERS),
+  );
   const [name, setName] = useState(initial?.name ?? '');
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const index = useMemo(() => searchIndex(pokemon), [pokemon]);
   const results = useMemo(() => searchPokemon(index, deferred, MAX_RESULTS), [index, deferred]);
+  const members = slots.map((s) => s.id);
+  const abilities = slots.map((s) => s.ability);
   const team = members.map((id) => byId.get(id)!);
+  const speciesInTeam = new Set(team.map(speciesIdOf));
   const full = members.length >= MAX_MEMBERS;
   const editing = Boolean(initial?.id);
 
@@ -44,10 +63,24 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
     return () => void setTimeout(() => opener.current?.focus?.(), 0);
   }, []);
 
-  const add = (p: PokemonSummary) => setMembers((l) => (l.length >= MAX_MEMBERS || l.includes(p.id) ? l : [...l, p.id]));
-  const remove = (i: number) => setMembers((l) => l.filter((_, j) => j !== i));
+  // Une espèce au plus par équipe, quelle que soit sa forme.
+  const add = (p: PokemonSummary) =>
+    setSlots((l) => (l.length >= MAX_MEMBERS || l.some((s) => speciesIdOf(byId.get(s.id)!) === speciesIdOf(p)) ? l : [...l, { id: p.id, ability: 0 }]));
+  const remove = (i: number) => setSlots((l) => l.filter((_, j) => j !== i));
+  /** Change de forme en gardant le même talent s'il existe encore (ex. Lévitation pour toutes les formes de Motisma). */
+  const setForm = (i: number, formId: number) =>
+    setSlots((l) =>
+      l.map((s, j) => {
+        if (j !== i) return s;
+        const slug = byId.get(s.id)?.abilities?.[s.ability]?.slug;
+        const next = byId.get(formId);
+        const kept = next?.abilities?.findIndex((a) => a.slug === slug) ?? -1;
+        return { id: formId, ability: kept > 0 ? kept : 0 };
+      }),
+    );
+  const setAbility = (i: number, ability: number) => setSlots((l) => l.map((s, j) => (j === i ? { ...s, ability } : s)));
   const move = (i: number, step: -1 | 1) =>
-    setMembers((l) => {
+    setSlots((l) => {
       const j = i + step;
       if (j < 0 || j >= l.length) return l;
       const next = [...l];
@@ -78,16 +111,38 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
               );
             }
             const label = p.nameFr ?? p.nameEn ?? p.slug;
+            const forms = formsOf(p, byId);
+            const choices = p.abilities ?? [];
             return (
               <li key={p.id} className="builder-slot tile typed" style={typeVars(p.types)}>
-                <span className="muted num">{pad(p.id)}</span>
+                <span className="muted num">{pad(speciesIdOf(p))}</span>
                 <img src={p.imageUrl} alt="" width={80} height={80} />
-                <strong>{label}</strong>
+                <strong title={label}>{label}</strong>
                 <span className="badges">
                   {p.types.map((t) => (
                     <TypeBadge key={t.slug} type={t} />
                   ))}
                 </span>
+                {forms.length > 1 && (
+                  <select className="builder-select" value={p.id} aria-label={`Forme de ${label}`} title="Forme" onChange={(e) => setForm(i, Number(e.target.value))}>
+                    {forms.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.speciesId ? (f.nameFr ?? f.nameEn ?? f.slug) : 'Forme de base'}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {choices.length > 1 ? (
+                  <select className="builder-select" value={abilities[i]} aria-label={`Talent de ${label}`} title="Talent" onChange={(e) => setAbility(i, Number(e.target.value))}>
+                    {choices.map((a, k) => (
+                      <option key={a.slug} value={k}>
+                        {abilityLabel(a)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  choices[0] && <span className="small muted" title="Talent">{choices[0].nameFr ?? choices[0].slug}</span>
+                )}
                 <span className="builder-slot-actions">
                   <button type="button" className="btn small-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Avancer ${label}`}>
                     ←
@@ -117,7 +172,7 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
-              const first = results.find((p) => !members.includes(p.id));
+              const first = results.find((p) => !speciesInTeam.has(p.id));
               if (first) {
                 add(first);
                 setQuery('');
@@ -127,7 +182,7 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
           {deferred.trim() && !full && (
             <ul className="builder-results">
               {results.map((p) => {
-                const inTeam = members.includes(p.id);
+                const inTeam = speciesInTeam.has(p.id);
                 return (
                   <li key={p.id}>
                     <button
@@ -152,15 +207,15 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
           )}
         </div>
 
-        {team.length > 0 && <TeamWeaknesses team={team} />}
-        {team.length > 0 && <TeamRecommendations team={team} pokemon={pokemon} onPick={add} />}
+        {team.length > 0 && <TeamWeaknesses team={team} abilities={abilities} />}
+        {team.length > 0 && <TeamRecommendations team={team} abilities={abilities} pokemon={pokemon} onPick={add} />}
 
         <form
           className="team-actions builder-save"
           onSubmit={(e) => {
             e.preventDefault();
             if (!members.length) return;
-            onSave({ id: initial?.id, name, members });
+            onSave({ id: initial?.id, name, members, abilities });
             ref.current?.close();
           }}
         >
@@ -168,7 +223,7 @@ export function TeamBuilderDialog({ pokemon, initial, onSave, onClose }: Props) 
           <button type="submit" className="btn primary" disabled={!members.length}>
             💾 {editing ? 'Enregistrer les modifications' : 'Sauvegarder l’équipe'}
           </button>
-          <ShareTeamButton ids={members} name={name} />
+          <ShareTeamButton ids={members} abilities={abilities} name={name} />
           <TeamImageButton team={team} name={name} />
         </form>
       </div>

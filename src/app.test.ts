@@ -191,14 +191,21 @@ describe('pokeapi mapping', () => {
 
   it('construit la liste depuis les fichiers CSV PokéAPI', async () => {
     const files: Record<string, string> = {
-      'pokemon_species.csv': 'id,identifier,generation_id,evolves_from_species_id,is_legendary,is_mythical\n25,pikachu,1,172,0,0\n',
-      'pokemon_species_names.csv': 'pokemon_species_id,local_language_id,name,genus\n25,5,Pikachu,Souris\n25,9,Pikachu,Mouse\n',
-      'pokemon.csv': 'id,identifier,species_id,height,weight,is_default\n25,pikachu,25,4,60,1\n',
-      'pokemon_types.csv': 'pokemon_id,type_id,slot\n25,13,1\n',
-      'pokemon_stats.csv': 'pokemon_id,stat_id,base_stat\n25,1,35\n',
-      'types.csv': 'id,identifier\n13,electric\n',
-      'type_names.csv': 'type_id,local_language_id,name\n13,5,Électrik\n',
+      'pokemon_species.csv': 'id,identifier,generation_id,evolves_from_species_id,is_legendary,is_mythical\n25,pikachu,1,172,0,0\n479,rotom,4,,0,0\n',
+      'pokemon_species_names.csv': 'pokemon_species_id,local_language_id,name,genus\n25,5,Pikachu,Souris\n25,9,Pikachu,Mouse\n479,5,Motisma,Plasma\n479,9,Rotom,Plasma\n',
+      // 10008 : forme utile ; 10099 : doublon exact de Motisma (écarté) ; 10200 : Gigamax (écarté par son nom).
+      'pokemon.csv':
+        'id,identifier,species_id,height,weight,is_default\n25,pikachu,25,4,60,1\n479,rotom,479,3,3,1\n10008,rotom-heat,479,3,3,0\n10099,rotom-copy,479,3,3,0\n10200,pikachu-gmax,25,210,10000,0\n',
+      'pokemon_types.csv': 'pokemon_id,type_id,slot\n25,13,1\n479,13,1\n479,8,2\n10008,13,1\n10008,10,2\n10099,13,1\n10099,8,2\n10200,13,1\n',
+      'pokemon_stats.csv': 'pokemon_id,stat_id,base_stat\n25,1,35\n479,1,50\n10008,1,50\n10099,1,50\n10200,1,35\n',
+      'types.csv': 'id,identifier\n8,ghost\n10,fire\n13,electric\n',
+      'type_names.csv': 'type_id,local_language_id,name\n8,5,Spectre\n10,5,Feu\n13,5,Électrik\n',
       'stats.csv': 'id,identifier\n1,hp\n',
+      'pokemon_abilities.csv': 'pokemon_id,ability_id,is_hidden,slot\n25,31,1,3\n25,9,0,1\n479,26,0,1\n10008,26,0,1\n10099,26,0,1\n',
+      'abilities.csv': 'id,identifier,generation_id,is_main_series\n9,static,3,1\n26,levitate,3,1\n31,lightning-rod,3,1\n',
+      'ability_names.csv': 'ability_id,local_language_id,name\n9,5,Statik\n26,5,Lévitation\n31,9,Lightning Rod\n',
+      'pokemon_forms.csv': 'id,identifier,form_identifier,pokemon_id,is_default\n10058,rotom-heat,heat,10008,1\n',
+      'pokemon_form_names.csv': 'pokemon_form_id,local_language_id,form_name,pokemon_name\n10058,5,Motisma Chaleur,Motisma Chaleur\n10058,9,Heat Rotom,Heat Rotom\n',
     };
     vi.stubGlobal(
       'fetch',
@@ -223,7 +230,34 @@ describe('pokeapi mapping', () => {
         weight: 60,
         stats: { hp: 35 },
         imageUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png',
+        // Talent caché en dernier ; nom anglais faute de traduction.
+        abilities: [
+          { slug: 'static', nameFr: 'Statik', hidden: false },
+          { slug: 'lightning-rod', nameFr: 'Lightning Rod', hidden: true },
+        ],
       },
+      expect.objectContaining({
+        id: 479,
+        nameFr: 'Motisma',
+        abilities: [{ slug: 'levitate', nameFr: 'Lévitation', hidden: false }],
+        varieties: [
+          expect.objectContaining({
+            id: 10008,
+            speciesId: 479,
+            slug: 'rotom-heat',
+            nameFr: 'Motisma Chaleur',
+            nameEn: 'Heat Rotom',
+            generation: 4,
+            evolvesFromId: undefined,
+            types: [
+              { slug: 'electric', labelFr: 'Électrik' },
+              { slug: 'fire', labelFr: 'Feu' },
+            ],
+            abilities: [{ slug: 'levitate', nameFr: 'Lévitation', hidden: false }],
+            imageUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/10008.png',
+          }),
+        ],
+      }),
     ]);
   });
 

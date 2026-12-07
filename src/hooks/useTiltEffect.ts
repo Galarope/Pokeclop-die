@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { reducedMotion } from '../lib/settings';
 
 const POSITION_VARS = ['--px', '--py', '--mx', '--my'] as const;
 
@@ -14,7 +15,6 @@ function reset(el: HTMLElement) {
  */
 export function useTiltEffect() {
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let current: HTMLElement | null = null;
     let last: PointerEvent | null = null;
     let frame = 0;
@@ -41,7 +41,8 @@ export function useTiltEffect() {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
+      // Relu à chaque mouvement : le réglage peut changer en cours de visite (paramètres).
+      if (e.pointerType !== 'mouse' || reducedMotion()) return;
       last = e;
       if (!frame) frame = requestAnimationFrame(apply);
     };

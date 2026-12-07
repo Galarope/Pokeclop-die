@@ -1,7 +1,8 @@
 import { ACHIEVEMENTS_KEY, mergeUnlocks, parseUnlocks, type Unlocks } from './achievements';
 import type { CaughtPokemon } from './captures';
 import { CURSOR_KEY, CURSOR_SIZE_KEY, isCursorSize, isCustomCursor, parsePokemonCursor } from './cursor';
-import type { SavedTeam } from './savedTeams';
+import { sanitizeAbilities, type SavedTeam } from './savedTeams';
+import { sanitizeSettings, SETTINGS_KEY, type Settings } from './settings';
 
 const FORMAT = 'pokeclopedie-backup';
 const DEX_KEY = 'pokeclopedie:v2:caught-dex';
@@ -19,6 +20,8 @@ interface Backup {
   achievements?: Unlocks;
   /** curseur choisi (facultatif) */
   cursor?: CursorSetting;
+  /** paramètres d'affichage (facultatif) */
+  settings?: Settings;
 }
 
 interface CursorSetting {
@@ -55,7 +58,9 @@ export function parseBackup(text: string): Backup {
       throw new Error('Équipe invalide dans la sauvegarde.');
     }
     teamIds.add(t.id);
-    return { id: t.id, name: t.name, createdAt: t.createdAt, members: t.members };
+    if (t.abilities !== undefined && (!Array.isArray(t.abilities) || t.abilities.length !== t.members.length)) throw new Error('Équipe invalide dans la sauvegarde.');
+    const abilities = sanitizeAbilities(t.abilities, t.members.length);
+    return { id: t.id, name: t.name, createdAt: t.createdAt, members: t.members, ...(abilities ? { abilities } : {}) };
   });
   const ids = new Set<number>();
   const catches: CaughtPokemon[] = raw.catches.map((item: unknown) => {
@@ -81,6 +86,8 @@ export function parseBackup(text: string): Backup {
     encounters: raw.encounters,
     ...(Object.keys(achievements).length ? { achievements } : {}),
     ...(cursor ? { cursor } : {}),
+    // Préférence : valeurs inconnues ramenées à leur défaut plutôt que de refuser la sauvegarde.
+    ...(raw.settings && typeof raw.settings === 'object' ? { settings: sanitizeSettings(raw.settings) } : {}),
   };
 }
 
@@ -104,7 +111,9 @@ export function exportBackup(teams: SavedTeam[]): string {
   const achievements = parseUnlocks(JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) ?? '{}'));
   const cursorId = localStorage.getItem(CURSOR_KEY);
   const cursor = cursorId ? parseCursor({ id: cursorId, size: Number(localStorage.getItem(CURSOR_SIZE_KEY)) }) : undefined;
-  const text = JSON.stringify({ format: FORMAT, version: 1, teams, catches, caught, encounters, achievements, ...(cursor ? { cursor } : {}) }, null, 2);
+  const storedSettings = localStorage.getItem(SETTINGS_KEY);
+  const settings = storedSettings ? sanitizeSettings(JSON.parse(storedSettings)) : undefined;
+  const text = JSON.stringify({ format: FORMAT, version: 1, teams, catches, caught, encounters, achievements, ...(cursor ? { cursor } : {}), ...(settings ? { settings } : {}) }, null, 2);
   parseBackup(text);
   return text;
 }
@@ -130,6 +139,8 @@ export function importBackup(backup: Backup, teams: SavedTeam[]): { teams: numbe
     updates.push([CURSOR_KEY, backup.cursor.id]);
     if (backup.cursor.size) updates.push([CURSOR_SIZE_KEY, String(backup.cursor.size)]);
   }
+  // Paramètres : même règle que le curseur.
+  if (backup.settings && !localStorage.getItem(SETTINGS_KEY)) updates.push([SETTINGS_KEY, JSON.stringify(backup.settings)]);
   const previous = updates.map(([key]) => [key, localStorage.getItem(key)] as const);
   try {
     for (const [key, value] of updates) localStorage.setItem(key, value);

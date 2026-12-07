@@ -43,6 +43,38 @@ describe('liste Pokémon précalculée', () => {
     expect(unpackPokemonList(JSON.parse(JSON.stringify(packPokemonList(sample))))).toEqual(sample);
   });
 
+  it('garde les talents (caché compris) et les formes alternatives', () => {
+    const rotom: PokemonSummary = {
+      ...sample[1],
+      id: 479,
+      slug: 'rotom',
+      types: [{ slug: 'electric', labelFr: 'Électrik' }, { slug: 'ghost', labelFr: 'Spectre' }],
+      imageUrl: thumbUrl(479),
+      abilities: [{ slug: 'levitate', nameFr: 'Lévitation', hidden: false }],
+    };
+    const heat: PokemonSummary = {
+      ...rotom,
+      id: 10008,
+      slug: 'rotom-heat',
+      nameFr: 'Motisma Chaleur',
+      evolvesFromId: undefined,
+      types: [{ slug: 'electric', labelFr: 'Électrik' }, { slug: 'fire', labelFr: 'Feu' }],
+      imageUrl: thumbUrl(10008),
+      speciesId: 479,
+    };
+    const pikachu: PokemonSummary = {
+      ...sample[0],
+      abilities: [
+        { slug: 'static', nameFr: 'Statik', hidden: false },
+        { slug: 'lightning-rod', nameFr: 'Paratonnerre', hidden: true },
+      ],
+    };
+    const list = [pikachu, { ...rotom, varieties: [heat] }];
+    const packed = packPokemonList(list);
+    expect(packed.abilities).toHaveLength(3);
+    expect(unpackPokemonList(JSON.parse(JSON.stringify(packed)))).toEqual(list);
+  });
+
   it('partage les types entre espèces', () => {
     const packed = packPokemonList([...sample, { ...sample[0], id: 26, slug: 'raichu' }]);
     expect(packed.types).toEqual([
@@ -62,6 +94,16 @@ describe('liste Pokémon précalculée', () => {
     for (const p of list) {
       expect(p.types.length).toBeGreaterThan(0);
       expect(thumbnails.has(p.imageUrl)).toBe(true);
+      expect(p.abilities?.length).toBeGreaterThan(0);
+      for (const f of p.varieties ?? []) {
+        expect(f.speciesId).toBe(p.id);
+        expect(f.id).toBeGreaterThan(10000);
+        expect(f.nameFr).toBeTruthy();
+        expect(thumbnails.has(f.imageUrl)).toBe(true);
+      }
     }
+    const rotom = list.find((p) => p.id === 479)!;
+    expect(rotom.varieties?.map((f) => f.nameFr)).toContain('Motisma Chaleur');
+    expect(rotom.varieties?.every((f) => f.abilities?.[0]?.slug === 'levitate')).toBe(true);
   });
 });

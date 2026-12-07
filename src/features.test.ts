@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CardBrief, CardDetail, PokemonSummary } from './domain/types';
 import { mergeCatches, parseBackup, exportBackup, importBackup } from './lib/backup';
 import { sortCards } from './lib/cardSort';
-import { recommendTeam, weaknesses } from './lib/teamAnalysis';
+import { defenseMultiplier, defenseProfile, recommendTeam, weaknesses } from './lib/teamAnalysis';
+import { formatMultiplier } from './data/abilities';
+import { formGeneration } from './lib/forms';
+import { currentBall, currentTitle, isRewardUnlocked, takeUnannounced, themeReward } from './lib/rewards';
+import { sanitizeSettings } from './lib/settings';
 import { isCustomCursor, parsePokemonCursor, pokemonCursorId } from './lib/cursor';
 import { searchIndex, searchPokemon } from './lib/search';
 import { parseCaughtDex, rollRarity, totalCaught } from './lib/captures';
 import { ACHIEVEMENTS, mergeUnlocks, parseUnlocks, syncAchievements, type AchievementContext } from './lib/achievements';
-import { parseTeamName, parseTeamParam, teamSearch } from './lib/teamLink';
+import { parseTeamMembers, parseTeamName, parseTeamParam, teamSearch } from './lib/teamLink';
 
 const pokemon = (id: number, ...types: string[]): PokemonSummary => ({
   id, slug: `pokemon-${id}`, generation: 1, stats: {}, imageUrl: '', types: types.map((slug) => ({ slug })),
@@ -30,6 +34,67 @@ describe('comparaison et recommandations', () => {
     expect(result.vulnerable).toContain('water');
     expect(result.suggestions.find((s) => s.pokemon.id === 3)?.resistance).toContain('water');
     expect(result.suggestions.some((s) => s.pokemon.id === 1)).toBe(false);
+  });
+});
+
+const withAbilities = (p: PokemonSummary, ...slugs: string[]): PokemonSummary => ({
+  ...p,
+  abilities: slugs.map((slug, i) => ({ slug, hidden: i === 2 })),
+});
+
+describe('talents défensifs', () => {
+  it('Lévitation annule le Sol (Motisma Chaleur n’est plus faible au Sol)', () => {
+    const rotomHeat = withAbilities(pokemon(10008, 'electric', 'fire'), 'levitate');
+    expect(weaknesses(rotomHeat)).not.toContain('ground');
+    expect(defenseProfile(rotomHeat).immune).toContain('ground');
+    expect(weaknesses(pokemon(10008, 'electric', 'fire'))).toContain('ground');
+  });
+
+  it('applique le talent choisi, le premier par défaut', () => {
+    const gastrodon = withAbilities(pokemon(423, 'water', 'ground'), 'sticky-hold', 'storm-drain', 'sand-force');
+    expect(defenseMultiplier('water', gastrodon)).toBe(1);
+    expect(defenseMultiplier('water', gastrodon, 1)).toBe(0);
+    expect(defenseMultiplier('water', gastrodon, 9)).toBe(1);
+  });
+
+  it('gère Garde Mystik, Filtre, Peau Sèche et Isograisse', () => {
+    const shedinja = withAbilities(pokemon(292, 'bug', 'ghost'), 'wonder-guard');
+    expect(defenseProfile(shedinja).weak.map((w) => w.type).sort()).toEqual(['dark', 'fire', 'flying', 'ghost', 'rock']);
+    expect(defenseProfile(shedinja).resist).toEqual([]);
+    expect(defenseMultiplier('ground', withAbilities(pokemon(1, 'fire', 'rock'), 'solid-rock'))).toBe(3);
+    expect(defenseMultiplier('fire', withAbilities(pokemon(1, 'water', 'poison'), 'dry-skin'))).toBe(0.625);
+    expect(defenseMultiplier('ice', withAbilities(pokemon(1, 'water', 'ground'), 'thick-fat'))).toBe(0.5);
+  });
+
+  it('Ignifugé divise les dégâts Feu, Ignifu-Voile (immunité à la brûlure seulement) ne change rien', () => {
+    expect(defenseMultiplier('fire', withAbilities(pokemon(437, 'steel', 'psychic'), 'heatproof'))).toBe(1);
+    expect(defenseMultiplier('fire', withAbilities(pokemon(320, 'water'), 'water-veil'))).toBe(0.5);
+    expect(defenseMultiplier('fire', withAbilities(pokemon(1, 'grass'), 'water-veil'))).toBe(2);
+  });
+
+  it('compte l’immunité de talent dans les faiblesses collectives', () => {
+    const rotomWash = withAbilities(pokemon(10009, 'electric', 'water'), 'levitate');
+    const magnezone = pokemon(462, 'electric', 'steel');
+    expect(recommendTeam([pokemon(10009, 'electric', 'water'), magnezone], []).vulnerable).toContain('ground');
+    expect(recommendTeam([rotomWash, magnezone], []).vulnerable).not.toContain('ground');
+    const bronzong = withAbilities(pokemon(437, 'steel', 'psychic'), 'levitate', 'heatproof');
+    expect(recommendTeam([magnezone, bronzong], [], [0, 1]).vulnerable).toContain('ground');
+    expect(recommendTeam([magnezone, bronzong], [], [0, 0]).vulnerable).not.toContain('ground');
+  });
+
+  it('compte une forme régionale dans la génération de sa région', () => {
+    expect(formGeneration('moltres-galar', 1)).toBe(8);
+    expect(formGeneration('raichu-alola', 1)).toBe(7);
+    expect(formGeneration('typhlosion-hisui', 2)).toBe(8);
+    expect(formGeneration('tauros-paldea-aqua-breed', 1)).toBe(9);
+    expect(formGeneration('darmanitan-galar-zen', 5)).toBe(8);
+    expect(formGeneration('charizard-mega-x', 1)).toBe(1);
+  });
+
+  it('affiche les multiplicateurs lisiblement', () => {
+    expect(formatMultiplier(4)).toBe('×4');
+    expect(formatMultiplier(0.25)).toBe('×¼');
+    expect(formatMultiplier(1.25)).toBe('×1,25');
   });
 });
 
@@ -87,6 +152,14 @@ describe('sauvegarde fusionnée', () => {
     expect(importBackup(backup, teams).teams).toBe(0);
     expect(store.get('pokeclopedie:v2:caught')).toBe('2');
   });
+  it('conserve les formes et talents choisis des équipes, et refuse une liste de talents désalignée', () => {
+    const team = { id: 'b', name: 'Motisma', createdAt: '2020-01-01T00:00:00.000Z', members: [10008, 437] };
+    const file = (t: object) => JSON.stringify({ format: 'pokeclopedie-backup', version: 1, teams: [t], catches: [], caught: 0, encounters: 0 });
+    expect(parseBackup(file({ ...team, abilities: [0, 1] })).teams[0]).toEqual({ ...team, abilities: [0, 1] });
+    expect(parseBackup(file({ ...team, abilities: [0, 0] })).teams[0]).toEqual(team);
+    expect(() => parseBackup(file({ ...team, abilities: [1] }))).toThrow();
+  });
+
   it('préserve le total et annule les écritures si le stockage échoue', () => {
     const store = new Map<string, string>([
       ['pokeclopedie:teams', '[]'],
@@ -217,6 +290,13 @@ describe('lien de partage d\'équipe', () => {
     expect(teamSearch([1, 2, 3, 4, 5, 6, 7])).toBe('?t=1-2-3-4-5-6');
   });
 
+  it('encode et relit les formes alternatives et le talent choisi', () => {
+    expect(teamSearch([479, 10008, 437], undefined, [0, 0, 1])).toBe('?t=479-10008-437_1');
+    const known = (id: number) => id <= 1025 || (id >= 10001 && id <= 10400);
+    expect(parseTeamMembers('479-10008-437_1-6_x', known)).toEqual([{ id: 479 }, { id: 10008 }, { id: 437, ability: 1 }]);
+    expect(parseTeamParam('437_2-6', known)).toEqual([437, 6]);
+  });
+
   it('ignore les n° inconnus ou invalides et limite à 6 membres', () => {
     const known = (id: number) => id <= 1025;
     expect(parseTeamParam('25-6-abc-99999-0-9', known)).toEqual([25, 6, 9]);
@@ -278,5 +358,43 @@ describe('sauvegarde : succès et curseur', () => {
     const old = { format: 'pokeclopedie-backup', version: 1, teams: [], catches: [], caught: 0, encounters: 0 };
     expect(parseBackup(JSON.stringify(old))).not.toHaveProperty('achievements');
     expect(parseBackup(JSON.stringify({ ...old, cursor: { id: '<script>' } }))).not.toHaveProperty('cursor');
+  });
+});
+
+describe('récompenses des succès', () => {
+  const ids = (n: number, ...extra: string[]) => new Set([...Array.from({ length: n }, (_, i) => `a${i}`), ...extra]);
+
+  it('débloque titres et Pokéballs selon le nombre de succès, thèmes selon un succès précis', () => {
+    expect(currentBall('auto', ids(0)).value).toBe('poke');
+    expect(currentBall('auto', ids(5)).value).toBe('great');
+    expect(currentBall('auto', ids(25)).value).toBe('master');
+    expect(currentTitle('auto', ids(8)).label).toBe('Ranger');
+    expect(isRewardUnlocked(themeReward('shiny')!, ids(30))).toBe(false);
+    expect(isRewardUnlocked(themeReward('shiny')!, ids(0, 'shiny-1'))).toBe(true);
+  });
+
+  it('garde le choix seulement s’il est débloqué, et ne choisit jamais seul un titre spécial', () => {
+    expect(currentBall('master', ids(5)).value).toBe('great');
+    expect(currentBall('poke', ids(25)).value).toBe('poke');
+    expect(currentTitle('auto', ids(3, 'truth')).value).toBe('dresseur');
+    expect(currentTitle('fidele', ids(3, 'truth')).value).toBe('fidele');
+  });
+
+  it('annonce chaque récompense une seule fois, sans les récompenses de départ', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    });
+    expect(takeUnannounced(ids(0))).toEqual([]);
+    expect(takeUnannounced(ids(5)).map((r) => r.id).sort()).toEqual(['ball:great', 'title:dresseur']);
+    expect(takeUnannounced(ids(5))).toEqual([]);
+    expect(takeUnannounced(ids(5, 'shiny-1')).map((r) => r.id)).toEqual(['theme:shiny']);
+  });
+
+  it('ignore les préférences inconnues (titre, Pokéball, thème) d’une sauvegarde', () => {
+    const s = sanitizeSettings({ theme: 'retro', title: 'pirate', ball: 'great', toasts: 'oui' });
+    expect(s).toMatchObject({ theme: 'retro', title: 'auto', ball: 'great', toasts: true });
   });
 });

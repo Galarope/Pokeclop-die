@@ -5,17 +5,28 @@ import type { PokemonSummary } from '../domain/types';
 import { recommendTeam } from '../lib/teamAnalysis';
 
 /** `onPick` (éditeur d'équipe) : chaque suggestion reçoit un bouton pour l'ajouter directement. */
-export function TeamRecommendations({ team, pokemon, onPick }: { team: PokemonSummary[]; pokemon: PokemonSummary[]; onPick?: (p: PokemonSummary) => void }) {
-  // L'analyse parcourt les 1025 espèces : recalculée seulement quand la composition change (le tableau `team` est souvent recréé).
-  const teamKey = team.map((p) => p.id).join(',');
+export function TeamRecommendations({
+  team,
+  abilities = [],
+  pokemon,
+  onPick,
+}: {
+  team: PokemonSummary[];
+  /** talent choisi pour chaque membre (indice ; le premier si absent) */
+  abilities?: (number | undefined)[];
+  pokemon: PokemonSummary[];
+  onPick?: (p: PokemonSummary) => void;
+}) {
+  // L'analyse parcourt les 1025 espèces : recalculée seulement quand la composition change (les tableaux sont souvent recréés).
+  const teamKey = team.map((p, i) => `${p.id}_${abilities[i] ?? 0}`).join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const analysis = useMemo(() => (team.length ? recommendTeam(team, pokemon) : undefined), [teamKey, pokemon]);
+  const analysis = useMemo(() => (team.length ? recommendTeam(team, pokemon, abilities) : undefined), [teamKey, pokemon]);
   if (!analysis) return null;
   const { uncovered, vulnerable, suggestions } = analysis;
   return (
     <section className="team-weak">
       <h3>Couverture et suggestions</h3>
-      <p className="muted small">Estimation basée uniquement sur les types des espèces, sans leurs attaques, talents ou formes.</p>
+      <p className="muted small">Estimation basée sur les types et les talents défensifs des membres, sans leurs attaques.</p>
       <p>Types sans attaque super efficace : {uncovered.length ? uncovered.map((t) => TYPE_FR[t]).join(', ') : 'aucun'}.</p>
       <p>Faiblesses collectives : {vulnerable.length ? vulnerable.map((t) => TYPE_FR[t]).join(', ') : 'aucune'}.</p>
       {suggestions.length ? (

@@ -1,5 +1,6 @@
 import type { PokemonSummary } from '../domain/types';
 import { pad } from '../components/Pokemon';
+import { speciesIdOf } from './forms';
 
 /**
  * Image d'une équipe (1200×630, format des aperçus de liens) dessinée sur un canvas : miniatures locales
@@ -105,7 +106,7 @@ export async function renderTeamImage(team: PokemonSummary[], name?: string): Pr
 
     ctx.font = `700 15px ${DISPLAY}`;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fillText(pad(p.id), x + 14, top + 28);
+    ctx.fillText(pad(speciesIdOf(p)), x + 14, top + 28);
 
     const img = images[i];
     const size = cardW - 24;

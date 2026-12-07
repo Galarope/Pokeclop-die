@@ -10,6 +10,12 @@ import type {
   StatKey,
 } from '../domain/types';
 import { STAT_KEYS } from '../domain/types';
+import { formGeneration } from '../lib/forms';
+
+/** Noms français de talents erronés dans l'API PokéAPI (le nom officiel l'emporte, quelle que soit la source). */
+const FR_ABILITY_FIXES: Record<string, string> = {
+  'well-baked-body': 'Bien Cuit',
+};
 
 const REST = 'https://pokeapi.co/api/v2';
 const CSV = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv';
@@ -24,7 +30,15 @@ const LIST_FILES = [
   'types.csv',
   'type_names.csv',
   'stats.csv',
+  'pokemon_abilities.csv',
+  'abilities.csv',
+  'ability_names.csv',
+  'pokemon_forms.csv',
+  'pokemon_form_names.csv',
 ] as const;
+
+/** Variétés sans intérêt en combat ou doublons cosmétiques (mêmes types, talents et stats qu'une autre forme). */
+const SKIPPED_FORM = /-(totem|gmax)\b|-cap$|^pikachu-(rock-star|belle|pop-star|phd|libre|cosplay)$/;
 
 export const artworkUrl = (id: number) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
@@ -112,10 +126,11 @@ function toStats(rows: { base_stat: number; stat: string }[]): Partial<Record<St
   return out;
 }
 
-/** Liste complète reconstruite depuis les CSV de PokéAPI (≈ 210 Ko gzip, 8 requêtes) : sert au script de génération et de secours. */
+/** Liste complète reconstruite depuis les CSV de PokéAPI (≈ 300 Ko gzip, 13 requêtes) : sert au script de génération et de secours. */
 export async function loadPokemonListFromCsv(): Promise<PokemonSummary[]> {
   const files = await Promise.all(LIST_FILES.map(async (file) => parseCsv(await fetchText(`${CSV}/${file}`))));
-  const [species, names, pokemon, pokemonTypes, pokemonStats, types, typeNames, stats] = files;
+  const [species, names, pokemon, pokemonTypes, pokemonStats, types, typeNames, stats, pokemonAbilities, abilities, abilityNames, forms, formNames] =
+    files;
 
   const namesBySpecies = new Map<number, Map<number, string>>();
   for (const row of names) {
@@ -128,8 +143,48 @@ export async function loadPokemonListFromCsv(): Promise<PokemonSummary[]> {
   }
 
   const defaultPokemon = new Map<number, CsvRow>();
+  const alternatePokemon = new Map<number, CsvRow[]>();
   for (const row of pokemon) {
-    if (row.is_default === '1') defaultPokemon.set(Number(row.species_id), row);
+    const speciesId = Number(row.species_id);
+    if (row.is_default === '1') defaultPokemon.set(speciesId, row);
+    else if (!SKIPPED_FORM.test(row.identifier)) alternatePokemon.set(speciesId, [...(alternatePokemon.get(speciesId) ?? []), row]);
+  }
+
+  // Talents : nom français, à défaut anglais (les plus récents ne sont pas toujours traduits).
+  const abilityLabels = new Map<number, { fr?: string; en?: string }>();
+  for (const row of abilityNames) {
+    const lang = Number(row.local_language_id);
+    if (lang !== FR && lang !== EN) continue;
+    const id = Number(row.ability_id);
+    abilityLabels.set(id, { ...abilityLabels.get(id), [lang === FR ? 'fr' : 'en']: row.name });
+  }
+  const abilityById = new Map(
+    abilities.map((row): [number, string] => [Number(row.id), row.identifier]),
+  );
+  const abilityRowsByPokemon = new Map<number, { slot: number; ability: PokemonAbility }[]>();
+  for (const row of pokemonAbilities) {
+    const abilityId = Number(row.ability_id);
+    const slug = abilityById.get(abilityId);
+    if (!slug) continue;
+    const pokemonId = Number(row.pokemon_id);
+    const label = abilityLabels.get(abilityId);
+    let entries = abilityRowsByPokemon.get(pokemonId);
+    if (!entries) abilityRowsByPokemon.set(pokemonId, (entries = []));
+    entries.push({ slot: Number(row.slot), ability: { slug, nameFr: FR_ABILITY_FIXES[slug] ?? label?.fr ?? label?.en, hidden: row.is_hidden === '1' } });
+  }
+
+  // Nom complet d'une forme (« Motisma Chaleur ») : porté par sa forme d'apparence par défaut.
+  const defaultFormOf = new Map<number, number>();
+  for (const row of forms) {
+    if (row.is_default === '1') defaultFormOf.set(Number(row.pokemon_id), Number(row.id));
+  }
+  const formLabels = new Map<number, { fr?: string; en?: string; formFr?: string }>();
+  for (const row of formNames) {
+    const lang = Number(row.local_language_id);
+    if (lang !== FR && lang !== EN) continue;
+    const id = Number(row.pokemon_form_id);
+    const prev = formLabels.get(id) ?? {};
+    formLabels.set(id, lang === FR ? { ...prev, fr: row.pokemon_name || undefined, formFr: row.form_name || undefined } : { ...prev, en: row.pokemon_name || undefined });
   }
 
   const typeNamesFr = new Map<number, string>();
@@ -156,12 +211,30 @@ export async function loadPokemonListFromCsv(): Promise<PokemonSummary[]> {
     entries.push({ base_stat: Number(row.base_stat), stat });
   }
 
+  /** Ce qui distingue une variété (types, taille, stats, talents). */
+  const battleData = (p: CsvRow | undefined) => {
+    const pokemonId = Number(p?.id);
+    const abilityList = (abilityRowsByPokemon.get(pokemonId) ?? []).sort((a, b) => a.slot - b.slot).map((a) => a.ability);
+    return {
+      types: (typeRowsByPokemon.get(pokemonId) ?? [])
+        .sort((a, b) => a.slot - b.slot)
+        .flatMap(({ typeId }): PokemonType[] => {
+          const slug = typesById.get(typeId);
+          return slug ? [{ slug, labelFr: typeNamesFr.get(typeId) }] : [];
+        }),
+      height: p ? Number(p.height) : undefined,
+      weight: p ? Number(p.weight) : undefined,
+      stats: toStats(statRowsByPokemon.get(pokemonId) ?? []),
+      abilities: abilityList.length ? abilityList : undefined,
+    };
+  };
+  const signature = (d: Pick<PokemonSummary, 'types' | 'abilities' | 'stats'>) =>
+    JSON.stringify([d.types.map((t) => t.slug), d.abilities?.map((a) => a.slug), STAT_KEYS.map((k) => d.stats[k])]);
+
   return species.map((row): PokemonSummary => {
     const id = Number(row.id);
-    const p = defaultPokemon.get(id);
     const localizedNames = namesBySpecies.get(id);
-    const pokemonId = Number(p?.id);
-    return {
+    const base: PokemonSummary = {
       id,
       slug: row.identifier,
       nameFr: localizedNames?.get(FR),
@@ -170,26 +243,52 @@ export async function loadPokemonListFromCsv(): Promise<PokemonSummary[]> {
       evolvesFromId: row.evolves_from_species_id ? Number(row.evolves_from_species_id) : undefined,
       isLegendary: row.is_legendary === '1',
       isMythical: row.is_mythical === '1',
-      types: (typeRowsByPokemon.get(pokemonId) ?? [])
-        .sort((a, b) => a.slot - b.slot)
-        .flatMap(({ typeId }) => {
-          const slug = typesById.get(typeId);
-          return slug ? [{ slug, labelFr: typeNamesFr.get(typeId) }] : [];
-        }),
-      height: p ? Number(p.height) : undefined,
-      weight: p ? Number(p.weight) : undefined,
-      stats: toStats(statRowsByPokemon.get(pokemonId) ?? []),
+      ...battleData(defaultPokemon.get(id)),
       imageUrl: artworkUrl(id),
     };
+
+    // Formes alternatives, sans les doublons (même signature qu'une forme déjà retenue, ex. Météno Météore de chaque couleur).
+    const seen = new Set([signature(base)]);
+    const alternates: PokemonSummary[] = [];
+    for (const p of (alternatePokemon.get(id) ?? []).sort((a, b) => Number(a.id) - Number(b.id))) {
+      const data = battleData(p);
+      const key = signature(data);
+      if (!data.types.length || seen.has(key)) continue;
+      seen.add(key);
+      const formId = Number(p.id);
+      const label = formLabels.get(defaultFormOf.get(formId) ?? -1);
+      const suffix = p.identifier.startsWith(`${row.identifier}-`) ? p.identifier.slice(row.identifier.length + 1) : p.identifier;
+      alternates.push({
+        ...base,
+        id: formId,
+        slug: p.identifier,
+        nameFr: label?.fr ?? (label?.formFr ? `${base.nameFr} ${label.formFr}` : `${base.nameFr ?? base.nameEn} (${suffix})`),
+        nameEn: label?.en ?? `${base.nameEn} (${suffix})`,
+        generation: formGeneration(p.identifier, base.generation),
+        evolvesFromId: undefined,
+        ...data,
+        imageUrl: artworkUrl(formId),
+        speciesId: id,
+      });
+    }
+    // Deux formes au même nom (Zygarde Forme 10 % avec Aura Inversée ou Rassemblement) : le talent les distingue.
+    const homonyms = alternates.filter((f) => alternates.some((o) => o !== f && o.nameFr === f.nameFr));
+    for (const f of homonyms) {
+      if (f.abilities?.[0]) f.nameFr = `${f.nameFr} (${f.abilities[0].nameFr ?? f.abilities[0].slug})`;
+    }
+    return alternates.length ? { ...base, varieties: alternates } : base;
   });
 }
 
 // ---------- Liste précalculée (public/data/pokemon.json, générée par `npm run data`) ----------
 
-/** Servie par le site lui-même et préchargée dans index.html : une requête de ~25 Ko gzip au lieu de 8 CSV et de leur analyse. */
+/** Servie par le site lui-même et préchargée dans index.html : une requête de ~50 Ko gzip (talents et formes compris) au lieu de 13 CSV et de leur analyse. */
 export const POKEMON_LIST_URL = '/data/pokemon.json';
 
-/** [id, slug, nom FR, nom EN, génération, évolue de (0 = aucun), drapeaux (1 légendaire, 2 fabuleux), indices de types, taille, poids, stats] */
+/**
+ * [id, slug, nom FR, nom EN, génération, évolue de (0 = aucun), drapeaux (1 légendaire, 2 fabuleux), indices de types, taille, poids, stats,
+ *  talents (facultatif : indices dans `abilities`, le talent caché noté ~indice, donc négatif)]
+ */
 type PackedPokemon = [
   number,
   string,
@@ -202,30 +301,45 @@ type PackedPokemon = [
   number | null,
   number | null,
   (number | null)[],
+  number[]?,
 ];
+
+/** Forme alternative : [n° PokéAPI, n° de l'espèce, slug, nom FR, nom EN, indices de types, taille, poids, stats, talents] (le reste vient de l'espèce). */
+type PackedForm = [number, number, string, string | null, string | null, number[], number | null, number | null, (number | null)[], number[]];
 
 export interface PackedPokemonList {
   v: 1;
   /** [slug, libellé français] */
   types: [string, string | null][];
   rows: PackedPokemon[];
+  /** [slug, libellé français] (absent des fichiers générés avant l'ajout des talents) */
+  abilities?: [string, string | null][];
+  forms?: PackedForm[];
 }
 
-export function packPokemonList(list: PokemonSummary[]): PackedPokemonList {
-  const types: PackedPokemonList['types'] = [];
-  const typeIndex = new Map<string, number>();
-  const indexOf = (t: PokemonType) => {
-    let i = typeIndex.get(t.slug);
+/** Table partagée [slug, libellé] → indice, pour ne stocker chaque type ou talent qu'une fois. */
+function interner<T extends { slug: string }>(label: (t: T) => string | undefined) {
+  const table: [string, string | null][] = [];
+  const index = new Map<string, number>();
+  const indexOf = (t: T) => {
+    let i = index.get(t.slug);
     if (i === undefined) {
-      typeIndex.set(t.slug, (i = types.length));
-      types.push([t.slug, t.labelFr ?? null]);
+      index.set(t.slug, (i = table.length));
+      table.push([t.slug, label(t) ?? null]);
     }
     return i;
   };
-  return {
-    v: 1,
-    types,
-    rows: list.map((p) => [
+  return { table, indexOf };
+}
+
+export function packPokemonList(list: PokemonSummary[]): PackedPokemonList {
+  const types = interner<PokemonType>((t) => t.labelFr);
+  const abilities = interner<PokemonAbility>((a) => a.nameFr);
+  const packAbilities = (p: PokemonSummary) => (p.abilities ?? []).map((a) => (a.hidden ? ~abilities.indexOf(a) : abilities.indexOf(a)));
+  const stats = (p: PokemonSummary) => STAT_KEYS.map((k) => p.stats[k] ?? null);
+  // Espèces d'abord : leurs types gardent les mêmes indices qu'avant l'ajout des formes.
+  const rows = list.map((p): PackedPokemon => {
+    const row: PackedPokemon = [
       p.id,
       p.slug,
       p.nameFr ?? null,
@@ -233,38 +347,95 @@ export function packPokemonList(list: PokemonSummary[]): PackedPokemonList {
       p.generation,
       p.evolvesFromId ?? 0,
       (p.isLegendary ? 1 : 0) | (p.isMythical ? 2 : 0),
-      p.types.map(indexOf),
+      p.types.map(types.indexOf),
       p.height ?? null,
       p.weight ?? null,
-      STAT_KEYS.map((k) => p.stats[k] ?? null),
+      stats(p),
+    ];
+    if (p.abilities?.length) row.push(packAbilities(p));
+    return row;
+  });
+  const forms: PackedForm[] = list.flatMap((species) =>
+    (species.varieties ?? []).map((f): PackedForm => [
+      f.id,
+      species.id,
+      f.slug,
+      f.nameFr ?? null,
+      f.nameEn ?? null,
+      f.types.map(types.indexOf),
+      f.height ?? null,
+      f.weight ?? null,
+      stats(f),
+      packAbilities(f),
     ]),
+  );
+  return {
+    v: 1,
+    types: types.table,
+    rows,
+    ...(abilities.table.length ? { abilities: abilities.table } : {}),
+    ...(forms.length ? { forms } : {}),
   };
 }
 
 export function unpackPokemonList(packed: PackedPokemonList): PokemonSummary[] {
   if (packed?.v !== 1 || !Array.isArray(packed.rows)) throw new Error('Liste Pokémon précalculée illisible');
   const types = packed.types.map(([slug, labelFr]): PokemonType => ({ slug, labelFr: labelFr ?? undefined }));
-  return packed.rows.map(([id, slug, nameFr, nameEn, generation, evolvesFrom, flags, typeIdx, height, weight, stats]) => {
+  const abilityTable = packed.abilities ?? [];
+  const unpackAbilities = (idx: number[] | undefined): PokemonAbility[] | undefined =>
+    idx?.length
+      ? idx.flatMap((n) => {
+          const entry = abilityTable[n < 0 ? ~n : n];
+          return entry ? [{ slug: entry[0], nameFr: entry[1] ?? undefined, hidden: n < 0 }] : [];
+        })
+      : undefined;
+  const unpackStats = (stats: (number | null)[]) => {
     const s: Partial<Record<StatKey, number>> = {};
     STAT_KEYS.forEach((k, i) => {
       if (stats[i] != null) s[k] = stats[i]!;
     });
-    return {
+    return s;
+  };
+
+  const list = packed.rows.map(([id, slug, nameFr, nameEn, generation, evolvesFrom, flags, typeIdx, height, weight, stats, abilityIdx]): PokemonSummary => ({
+    id,
+    slug,
+    nameFr: nameFr ?? undefined,
+    nameEn: nameEn ?? undefined,
+    generation,
+    evolvesFromId: evolvesFrom || undefined,
+    isLegendary: (flags & 1) === 1,
+    isMythical: (flags & 2) === 2,
+    types: typeIdx.map((i) => types[i]),
+    height: height ?? undefined,
+    weight: weight ?? undefined,
+    stats: unpackStats(stats),
+    imageUrl: thumbUrl(id),
+    abilities: unpackAbilities(abilityIdx),
+  }));
+
+  const bySpecies = new Map(list.map((p) => [p.id, p]));
+  for (const [id, speciesId, slug, nameFr, nameEn, typeIdx, height, weight, stats, abilityIdx] of packed.forms ?? []) {
+    const species = bySpecies.get(speciesId);
+    if (!species) continue;
+    (species.varieties ??= []).push({
       id,
       slug,
       nameFr: nameFr ?? undefined,
       nameEn: nameEn ?? undefined,
-      generation,
-      evolvesFromId: evolvesFrom || undefined,
-      isLegendary: (flags & 1) === 1,
-      isMythical: (flags & 2) === 2,
+      generation: formGeneration(slug, species.generation),
+      isLegendary: species.isLegendary,
+      isMythical: species.isMythical,
       types: typeIdx.map((i) => types[i]),
       height: height ?? undefined,
       weight: weight ?? undefined,
-      stats: s,
+      stats: unpackStats(stats),
       imageUrl: thumbUrl(id),
-    };
-  });
+      abilities: unpackAbilities(abilityIdx),
+      speciesId,
+    });
+  }
+  return list;
 }
 
 /** Miniature WebP auto-hébergée (240 px, ~11 Ko) : tuiles, mascottes, icônes. L'illustration complète reste réservée à la fiche. */
@@ -278,7 +449,7 @@ export function getPokemonList(): Promise<PokemonSummary[]> {
         return unpackPokemonList(await fetchJson<PackedPokemonList>(POKEMON_LIST_URL, { retries: 1 }));
       } catch {
         // Fichier absent ou illisible : on reconstruit la liste depuis PokéAPI (miniatures remplacées par les illustrations).
-        return cached('pokeapi:list:v4', loadPokemonListFromCsv, { ttl: TTL.week });
+        return cached('pokeapi:list:v5', loadPokemonListFromCsv, { ttl: TTL.week });
       }
     },
     // Le fichier est déjà dans le cache HTTP : inutile de le dupliquer (≈ 300 Ko) dans localStorage.
@@ -385,7 +556,7 @@ export async function getPokemonDetail(summary: PokemonSummary, allTypes: Pokemo
                       },
                       { ttl: TTL.week },
                     ).catch(() => null);
-                    return { slug: a.ability.name, nameFr: nameFr ?? undefined, hidden: a.is_hidden };
+                    return { slug: a.ability.name, nameFr: FR_ABILITY_FIXES[a.ability.name] ?? nameFr ?? undefined, hidden: a.is_hidden };
                   }),
               ),
               // Les noms localisés d'une forme sont sur /pokemon-form ; la forme par défaut n'en a pas (on reprend le nom de l'espèce).

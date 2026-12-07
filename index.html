@@ -6,6 +6,28 @@
     <meta name="description" content="Pokédex et encyclopédie du JCC Pokémon (PokéAPI + TCGdex)" />
     <meta name="theme-color" content="#6a46ff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#060914" media="(prefers-color-scheme: dark)" />
+    <!-- Paramètres (src/lib/settings.ts) appliqués avant le premier rendu, sans clignotement. -->
+    <script>
+      (function () {
+        var s = {};
+        try { s = JSON.parse(localStorage.getItem('pokeclopedie:settings') || '{}') || {}; } catch (e) {}
+        var d = document.documentElement;
+        var dark = s.scheme === 'dark' || (s.scheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        d.dataset.scheme = dark ? 'dark' : 'light';
+        if (s.theme && s.theme !== 'classic' && /^[a-z]+$/.test(s.theme)) d.dataset.theme = s.theme;
+        if (s.motion === 'reduce') d.dataset.motion = 'reduce';
+        if (s.textSize === 'large') d.dataset.text = 'large';
+        // Thèmes (et couleurs de barre) : voir THEMES dans settings.ts.
+        var metas = { classic: ['#6a46ff', '#060914'], pokedex: ['#c0392b', '#0f1220'], shiny: ['#946c00', '#0e0d0a'], legend: ['#3d3fa8', '#070818'], mustebouee: ['#b85a0c', '#120d08'], retro: ['#306230', '#0f1a0f'] };
+        var color = (metas[s.theme] || metas.classic)[dark ? 1 : 0];
+        // Pokéball de l'en-tête : choisie, sinon selon le nombre de succès (voir BALLS dans rewards.ts).
+        var n = 0;
+        try { n = Object.keys(JSON.parse(localStorage.getItem('pokeclopedie:achievements') || '{}') || {}).length; } catch (e) {}
+        var ball = s.ball && s.ball !== 'auto' ? s.ball : n >= 25 ? 'master' : n >= 12 ? 'ultra' : n >= 5 ? 'great' : 'poke';
+        if (ball !== 'poke') d.dataset.ball = ball;
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = color; });
+      })();
+    </script>
     <!-- Téléchargés en parallèle du JS : la liste précalculée des Pokémon et la mascotte (élément LCP, masquée sur mobile). -->
     <link rel="preload" href="/data/pokemon.json" as="fetch" type="application/json" crossorigin />
     <link rel="preload" href="/img/pokemon/418.webp" as="image" type="image/webp" fetchpriority="high" media="(min-width: 761px)" />

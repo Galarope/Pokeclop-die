@@ -1,28 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { TYPES, TYPE_FR, effectiveness, type TypeSlug } from '../data/typeChart';
+import { TYPES, TYPE_FR } from '../data/typeChart';
 import type { PokemonSummary } from '../domain/types';
+import { abilityAt, speciesIdOf } from '../lib/forms';
+import { defenseMultiplier } from '../lib/teamAnalysis';
 import { shareTeamLink, teamShareUrl } from '../lib/teamLink';
 import { TypeBadge, pad, typeVars } from './Pokemon';
 
-const typesOf = (p: PokemonSummary) => p.types.map((t) => t.slug);
-
 /** Cartes des membres d'une équipe ; le verrou n'est proposé que dans le générateur. */
-export function TeamCards({ team, label, locked, onToggleLock }: { team: PokemonSummary[]; label: string; locked?: number[]; onToggleLock?: (id: number) => void }) {
+export function TeamCards({
+  team,
+  abilities = [],
+  label,
+  locked,
+  onToggleLock,
+}: {
+  team: PokemonSummary[];
+  /** talent choisi pour chaque membre (indice ; le premier si absent) */
+  abilities?: (number | undefined)[];
+  label: string;
+  locked?: number[];
+  onToggleLock?: (id: number) => void;
+}) {
   return (
     <ul className="grid team-grid" aria-label={label}>
-      {team.map((p, i) => (
+      {team.map((p, i) => {
+        const ability = abilityAt(p, abilities[i]);
+        return (
         <li key={`${p.id}-${i}`} className="tile team-card typed" style={typeVars(p.types)}>
-          <span className="muted num">{pad(p.id)}</span>
+          <span className="muted num">{pad(speciesIdOf(p))}</span>
           <img src={p.imageUrl} alt="" width={120} height={120} />
           <strong>
-            <Link to={`/?p=${p.id}`}>{p.nameFr ?? p.nameEn ?? p.slug}</Link>
+            <Link to={`/?p=${speciesIdOf(p)}`}>{p.nameFr ?? p.nameEn ?? p.slug}</Link>
           </strong>
           <span className="badges">
             {p.types.map((t) => (
               <TypeBadge key={t.slug} type={t} />
             ))}
           </span>
+          {ability && <span className="small">Talent : {ability.nameFr ?? ability.slug}</span>}
           <span className="muted small">Génération {p.generation}</span>
           {onToggleLock && (
             <button type="button" className="btn small-btn" aria-pressed={locked?.includes(p.id)} onClick={() => onToggleLock(p.id)}>
@@ -30,15 +46,16 @@ export function TeamCards({ team, label, locked, onToggleLock }: { team: Pokemon
             </button>
           )}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
 
 /** Copie le lien de l'équipe (ou ouvre le partage du système) ; en dernier recours, affiche le lien à copier à la main. */
-export function ShareTeamButton({ ids, name, className = 'btn' }: { ids: number[]; name?: string; className?: string }) {
+export function ShareTeamButton({ ids, abilities, name, className = 'btn' }: { ids: number[]; abilities?: (number | undefined)[]; name?: string; className?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
-  const url = teamShareUrl(ids, name);
+  const url = teamShareUrl(ids, name, abilities);
   useEffect(() => {
     if (state !== 'copied') return;
     const t = setTimeout(() => setState('idle'), 2500);
@@ -156,24 +173,34 @@ export function TeamImageButton({ team, name, className = 'btn' }: { team: Pokem
   );
 }
 
-/** Pour chaque type d'attaque : combien de membres le craignent (×2 ou plus) et combien y résistent (×0,5 ou moins). */
-export function TeamWeaknesses({ team }: { team: PokemonSummary[] }) {
+/**
+ * Pour chaque type d'attaque : combien de membres le craignent (plus de ×1) et combien y résistent (moins de ×1, immunités comprises),
+ * talents défensifs compris (Lévitation, Absorb Eau…).
+ */
+export function TeamWeaknesses({ team, abilities = [] }: { team: PokemonSummary[]; abilities?: (number | undefined)[] }) {
   const rows = TYPES.map((atk) => {
     let weak = 0;
     let resist = 0;
-    for (const p of team) {
-      const m = typesOf(p).reduce((acc, d) => acc * (TYPES.includes(d as TypeSlug) ? effectiveness(atk, d as TypeSlug) : 1), 1);
+    let immune = 0;
+    team.forEach((p, i) => {
+      const m = defenseMultiplier(atk, p, abilities[i]);
       if (m > 1) weak++;
       else if (m < 1) resist++;
-    }
-    return { atk, weak, resist };
+      if (m === 0) immune++;
+    });
+    return { atk, weak, resist, immune };
   });
   return (
     <div className="team-weak">
       <h3>Faiblesses de l’équipe</h3>
+      <p className="muted small">Types et talents des membres (ex. Lévitation : immunité au Sol).</p>
       <ul className="chips">
         {rows.map((r) => (
-          <li key={r.atk} className={r.weak > r.resist ? 'danger' : undefined} title={`${r.weak} faible(s), ${r.resist} résistant(s)`}>
+          <li
+            key={r.atk}
+            className={r.weak > r.resist ? 'danger' : undefined}
+            title={`${r.weak} faible(s), ${r.resist} résistant(s)${r.immune ? ` dont ${r.immune} immunisé(s)` : ''}`}
+          >
             <span className={`type type-${r.atk}`}>{TYPE_FR[r.atk]}</span> ⚠ {r.weak} · 🛡 {r.resist}
           </li>
         ))}

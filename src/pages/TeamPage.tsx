@@ -7,7 +7,8 @@ import { usePokemonList } from '../hooks/usePokemonList';
 import { Loading, ErrorBox } from '../components/Status';
 import { TeamRecommendations } from '../components/TeamRecommendations';
 import { exportBackup, importBackup, parseBackup } from '../lib/backup';
-import { NAME_PARAM, parseTeamName, parseTeamParam, TEAM_PARAM } from '../lib/teamLink';
+import { NAME_PARAM, parseTeamMembers, parseTeamName, TEAM_PARAM } from '../lib/teamLink';
+import { indexWithForms, isRegionalForm, speciesIdOf } from '../lib/forms';
 import { ShareTeamButton, TeamCards, TeamImageButton, TeamWeaknesses } from '../components/TeamParts';
 import { TeamBuilderDialog, type TeamDraft } from '../components/TeamBuilder';
 
@@ -51,7 +52,10 @@ function generate(all: PokemonSummary[], o: Options, fixedIn: PokemonSummary[]):
     const options = evo.finals(p);
     return options[Math.floor(Math.random() * options.length)];
   });
-  const pool = all.filter((p) => evo.isFinal(p) && o.gens.includes(p.generation) && !fixed.some((f) => f.id === p.id));
+  // Formes régionales comprises, chacune dans la génération de sa région (Sulfura de Galar : 8e). Une forme n'est
+  // retenue que si son espèce est un stade final : Miaouss de Galar évolue en Berserkatt, il n'est donc pas final.
+  const regional = all.flatMap((p) => (evo.isFinal(p) ? (p.varieties ?? []).filter(isRegionalForm) : []));
+  const pool = [...all.filter(evo.isFinal), ...regional].filter((p) => o.gens.includes(p.generation) && !fixed.some((f) => speciesIdOf(f) === speciesIdOf(p)));
   if (fixed.length > o.size) return { error: `Trop de Pokémon obligatoires/verrouillés pour une équipe de ${o.size}.` };
   if (o.distinctTypes && fixed.some((p, i) => typesOf(p).some((t) => fixed.slice(0, i).some((q) => typesOf(q).includes(t))))) {
     return { error: 'Les Pokémon obligatoires partagent déjà un type : décochez « types tous différents ».' };
@@ -61,6 +65,8 @@ function generate(all: PokemonSummary[], o: Options, fixedIn: PokemonSummary[]):
     const team = [...fixed];
     const used = new Set(team.flatMap(typesOf));
     const candidates = shuffle(pool);
+    // Une seule fois chaque espèce : pas de Sulfura et de Sulfura de Galar dans la même équipe.
+    const isNew = (p: PokemonSummary) => !team.some((q) => speciesIdOf(q) === speciesIdOf(p));
     const fits = (p: PokemonSummary) => !o.distinctTypes || typesOf(p).every((t) => !used.has(t));
     const add = (p: PokemonSummary) => {
       team.push(p);
@@ -70,12 +76,12 @@ function generate(all: PokemonSummary[], o: Options, fixedIn: PokemonSummary[]):
     // Chaque type exigé doit être couvert par au moins un membre.
     for (const t of shuffle(o.requiredTypes)) {
       if (team.some((p) => typesOf(p).includes(t)) || team.length >= o.size) continue;
-      const pick = candidates.find((p) => !team.includes(p) && typesOf(p).includes(t) && fits(p));
+      const pick = candidates.find((p) => isNew(p) && typesOf(p).includes(t) && fits(p));
       if (pick) add(pick);
     }
     for (const p of candidates) {
       if (team.length >= o.size) break;
-      if (!team.includes(p) && fits(p)) add(p);
+      if (isNew(p) && fits(p)) add(p);
     }
     const okTypes = o.requiredTypes.every((t) => team.some((p) => typesOf(p).includes(t)));
     if (team.length === o.size && okTypes) return { team: shuffle(team) };
@@ -85,7 +91,7 @@ function generate(all: PokemonSummary[], o: Options, fixedIn: PokemonSummary[]):
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[]) => void }) {
+function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[], abilities?: number[]) => void }) {
   const [saveName, setSaveName] = useState('');
   const [saved, setSaved] = useState(false);
   const [gens, setGens] = useState<number[]>(GENERATIONS);
@@ -97,11 +103,15 @@ function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave:
   const [team, setTeam] = useState<PokemonSummary[]>([]);
   const [locked, setLocked] = useState<number[]>([]);
   const [error, setError] = useState<string>();
+  // Espèces et formes régionales (Sulfura de Galar, Feunard d'Alola…) : toutes peuvent être exigées.
+  const choices = useMemo(() => [...pokemon, ...pokemon.flatMap((p) => (p.varieties ?? []).filter(isRegionalForm))], [pokemon]);
 
   const addRequired = (text: string) => {
     setRequiredText(text);
-    const t = text.trim().toLowerCase();
-    const match = t ? pokemon.find((p) => p.nameFr?.toLowerCase() === t || p.nameEn?.toLowerCase() === t) : undefined;
+    // Apostrophe droite ou typographique (« Raichu d'Alola » comme « Raichu d’Alola »).
+    const key = (v?: string) => v?.trim().toLowerCase().replace(/’/g, "'");
+    const t = key(text);
+    const match = t ? choices.find((p) => key(p.nameFr) === t || key(p.nameEn) === t) : undefined;
     if (match) {
       setRequiredPokemon((l) => (l.some((p) => p.id === match.id) ? l : [...l, match]));
       setRequiredText('');
@@ -159,7 +169,7 @@ function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave:
             <span>Pokémon obligatoire (nom FR ou EN)</span>
             <input type="search" list="req-names" value={requiredText} placeholder="Pikachu" onChange={(e) => addRequired(e.target.value)} />
             <datalist id="req-names">
-              {pokemon.map((p) => (
+              {choices.map((p) => (
                 <option key={p.id} value={p.nameFr ?? p.nameEn ?? p.slug} label={p.nameEn} />
               ))}
             </datalist>
@@ -236,7 +246,7 @@ function TeamGenerator({ pokemon, onSave }: { pokemon: PokemonSummary[]; onSave:
   );
 }
 
-function GeneratorDialog({ pokemon, onSave, onClose }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[]) => void; onClose: () => void }) {
+function GeneratorDialog({ pokemon, onSave, onClose }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[], abilities?: number[]) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
   useEffect(() => {
@@ -260,7 +270,7 @@ function GeneratorDialog({ pokemon, onSave, onClose }: { pokemon: PokemonSummary
 }
 
 function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: ReturnType<typeof useSavedTeams>; onEdit: (draft: TeamDraft) => void }) {
-  const byId = useMemo(() => new Map(pokemon.map((p) => [p.id, p])), [pokemon]);
+  const byId = useMemo(() => indexWithForms(pokemon), [pokemon]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
 
@@ -336,10 +346,10 @@ function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: 
                 }}
               />
               <span className="muted small">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</span>
-              <button type="button" className="btn small-btn" onClick={() => onEdit({ id: t.id, name: t.name, members: t.members })}>
+              <button type="button" className="btn small-btn" onClick={() => onEdit({ id: t.id, name: t.name, members: t.members, abilities: t.abilities })}>
                 ✏️ Modifier
               </button>
-              <ShareTeamButton ids={t.members} name={t.name} className="btn small-btn" />
+              <ShareTeamButton ids={t.members} abilities={t.abilities} name={t.name} className="btn small-btn" />
               <TeamImageButton team={t.members.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))} name={t.name} className="btn small-btn" />
               <button type="button" className="btn small-btn btn-danger" aria-label={`Supprimer « ${t.name} »`} onClick={() => window.confirm(`Supprimer « ${t.name} » ?`) && api.remove(t.id)}>
                 🗑
@@ -350,7 +360,7 @@ function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: 
                 const p = byId.get(id);
                 return (
                   <li key={`${id}-${i}`}>
-                    <Link to={`/?p=${id}`} title={p?.nameFr ?? `n° ${id}`}>
+                    <Link to={`/?p=${p ? speciesIdOf(p) : id}`} title={p?.nameFr ?? `n° ${id}`}>
                       {p ? <img src={p.imageUrl} alt="" loading="lazy" width={56} height={56} /> : <span className="team-ph" />}
                       <span className="small">{p?.nameFr ?? p?.nameEn ?? `#${id}`}</span>
                     </Link>
@@ -358,7 +368,11 @@ function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: 
                 );
               })}
             </ul>
-            <TeamRecommendations team={t.members.flatMap((id) => byId.get(id) ? [byId.get(id)!] : [])} pokemon={pokemon} />
+            <TeamRecommendations
+              team={t.members.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))}
+              abilities={t.members.flatMap((id, i) => (byId.has(id) ? [t.abilities?.[i]] : []))}
+              pokemon={pokemon}
+            />
           </li>
         ))}
       </ul>
@@ -367,14 +381,16 @@ function SavedTeams({ pokemon, api, onEdit }: { pokemon: PokemonSummary[]; api: 
 }
 
 /** Équipe reçue par lien (/equipe?t=…) : aperçu, analyse et ajout à « Mes équipes ». */
-function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[]) => void; onEdit: (draft: TeamDraft) => void }) {
+function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; onSave: (name: string, ids: number[], abilities?: number[]) => void; onEdit: (draft: TeamDraft) => void }) {
   const [params, setParams] = useSearchParams();
   const [added, setAdded] = useState<string>();
-  const byId = useMemo(() => new Map(pokemon.map((p) => [p.id, p])), [pokemon]);
+  const byId = useMemo(() => indexWithForms(pokemon), [pokemon]);
   const raw = params.get(TEAM_PARAM);
   if (raw === null || !pokemon.length) return null;
-  const ids = parseTeamParam(raw, (id) => byId.has(id));
+  const members = parseTeamMembers(raw, (id) => byId.has(id));
+  const ids = members.map((m) => m.id);
   const team = ids.map((id) => byId.get(id)!);
+  const abilities = members.map((m, i) => (m.ability && m.ability < (team[i].abilities?.length ?? 0) ? m.ability : 0));
   const name = parseTeamName(params.get(NAME_PARAM));
   const close = () =>
     setParams(
@@ -398,7 +414,7 @@ function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; on
               className="btn primary"
               disabled={added === raw}
               onClick={() => {
-                onSave(name ?? '', ids);
+                onSave(name ?? '', ids, abilities);
                 setAdded(raw);
               }}
             >
@@ -406,7 +422,7 @@ function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; on
             </button>
           )}
           {team.length > 0 && (
-            <button type="button" className="btn" onClick={() => onEdit({ name: name ?? '', members: ids })}>
+            <button type="button" className="btn" onClick={() => onEdit({ name: name ?? '', members: ids, abilities })}>
               ✏️ Modifier une copie
             </button>
           )}
@@ -418,9 +434,9 @@ function SharedTeam({ pokemon, onSave, onEdit }: { pokemon: PokemonSummary[]; on
       </div>
       {team.length ? (
         <>
-          <TeamCards team={team} label={name ? `Équipe partagée « ${name} »` : 'Équipe partagée'} />
-          <TeamWeaknesses team={team} />
-          <TeamRecommendations team={team} pokemon={pokemon} />
+          <TeamCards team={team} abilities={abilities} label={name ? `Équipe partagée « ${name} »` : 'Équipe partagée'} />
+          <TeamWeaknesses team={team} abilities={abilities} />
+          <TeamRecommendations team={team} abilities={abilities} pokemon={pokemon} />
         </>
       ) : (
         <p className="status" role="alert">
@@ -452,7 +468,7 @@ function TeamsSection({ pokemon }: { pokemon: PokemonSummary[] }) {
         <TeamBuilderDialog
           pokemon={pokemon}
           initial={draft}
-          onSave={(d) => (d.id ? api.update(d.id, d.name, d.members) : api.save(d.name, d.members))}
+          onSave={(d) => (d.id ? api.update(d.id, d.name, d.members, d.abilities) : api.save(d.name, d.members, d.abilities))}
           onClose={() => setDraft(undefined)}
         />
       )}

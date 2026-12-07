@@ -1,12 +1,27 @@
-import { Suspense, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { Mustebouee } from './Mustebouee';
 import { CaptureCounter } from './CaptureDex';
 import { WildPokemon } from './WildPokemon';
 import { QuickSearch } from './QuickSearch';
 import { CursorPicker } from './CursorPicker';
+import { SettingsButton } from './Settings';
 import { Loading } from './Status';
 import { useTiltEffect } from '../hooks/useTiltEffect';
+import { useSettings } from '../lib/settings';
+import { currentBall, useUnlockedIds } from '../lib/rewards';
+
+/** Pokéball du logo et du compteur : attribut data-ball sur <html> (posé dès le chargement par index.html). */
+function BallSync() {
+  const { ball: choice } = useSettings();
+  const ball = currentBall(choice, useUnlockedIds()).value;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (ball === 'poke') delete root.dataset.ball;
+    else root.dataset.ball = ball;
+  }, [ball]);
+  return null;
+}
 
 export function Layout() {
   const { pathname } = useLocation();
@@ -16,6 +31,7 @@ export function Layout() {
   const navigated = useRef(false);
   if (pathname !== firstPath.current) navigated.current = true;
   useTiltEffect();
+  const { wild } = useSettings();
   return (
     <>
       <div className="backdrop" aria-hidden="true">
@@ -40,6 +56,7 @@ export function Layout() {
           <QuickSearch />
           <CaptureCounter />
           <CursorPicker />
+          <SettingsButton />
           <a className="kofi-link" href="https://ko-fi.com/galarope" target="_blank" rel="noopener noreferrer" title="Me soutenir sur Ko-fi">
             <span aria-hidden="true">☕</span> <span className="kofi-label">Ko-fi</span>
             <span className="sr-only"> (nouvel onglet)</span>
@@ -62,7 +79,8 @@ export function Layout() {
         </p>
       </footer>
       <Mustebouee />
-      <WildPokemon />
+      {wild && <WildPokemon />}
+      <BallSync />
     </>
   );
 }

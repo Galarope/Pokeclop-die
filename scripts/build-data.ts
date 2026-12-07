@@ -31,12 +31,9 @@ async function thumbnail(id: number): Promise<number> {
 }
 
 const list = await loadPokemonListFromCsv();
-await mkdir(dirname(DATA), { recursive: true });
-await writeFile(DATA, JSON.stringify(packPokemonList(list)));
-console.log(`${list.length} espèces → ${DATA}`);
 
 await mkdir(THUMBS, { recursive: true });
-const queue = list.map((p) => p.id);
+const queue = list.flatMap((p) => [p.id, ...(p.varieties ?? []).map((f) => f.id)]);
 let made = 0;
 let bytes = 0;
 const failed: number[] = [];
@@ -57,7 +54,18 @@ await Promise.all(
   }),
 );
 console.log(`${made} miniatures créées (${Math.round(bytes / 1024)} Ko)${failed.length ? `, échecs : ${failed.join(', ')}` : ''}`);
-if (failed.length) process.exitCode = 1;
+
+// Une forme alternative sans illustration est retirée plutôt que d'afficher une image cassée ; une espèce manquante reste une erreur.
+const missing = new Set(failed);
+const species = list.map((p) => {
+  const forms = p.varieties?.filter((f) => !missing.has(f.id));
+  return forms?.length ? { ...p, varieties: forms } : { ...p, varieties: undefined };
+});
+const formCount = species.reduce((n, p) => n + (p.varieties?.length ?? 0), 0);
+await mkdir(dirname(DATA), { recursive: true });
+await writeFile(DATA, JSON.stringify(packPokemonList(species)));
+console.log(`${species.length} espèces et ${formCount} formes alternatives → ${DATA}`);
+if (list.some((p) => missing.has(p.id))) process.exitCode = 1;
 
 // Icône du compteur de captures (affichée en 26 px dans l'en-tête, sur toutes les pages).
 await sharp(join(THUMBS, '418.webp')).resize(52, 52).webp({ quality: 80, alphaQuality: 90, effort: 6 }).toFile(join(ROOT, 'public/img/icon-418.webp'));

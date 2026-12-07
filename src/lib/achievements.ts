@@ -1,6 +1,7 @@
 import type { PokemonSummary } from '../domain/types';
 import { TYPES, type TypeSlug } from '../data/typeChart';
 import { speciesRarity, totalCaught, type CatchRarity, type CaughtPokemon } from './captures';
+import { ACHIEVEMENTS_KEY, notifyRewards } from './rewards';
 import { REGIONS } from './utils';
 
 /**
@@ -252,7 +253,7 @@ export interface Unlock {
 }
 export type Unlocks = Record<string, Unlock>;
 
-export const ACHIEVEMENTS_KEY = 'pokeclopedie:achievements';
+export { ACHIEVEMENTS_KEY };
 const KEY = ACHIEVEMENTS_KEY;
 const KNOWN_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
 
@@ -320,4 +321,6 @@ export function writeUnlocks(unlocks: Unlocks) {
   } catch {
     /* stockage indisponible : les succès seront recalculés à la prochaine visite */
   }
+  // Titre, Pokéball et thèmes débloqués en dépendent.
+  notifyRewards();
 }
