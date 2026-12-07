@@ -1124,7 +1124,7 @@ span.eff { display: inline-block; width: 2.1rem; padding: 0.2rem 0; border-radiu
 .caught-counter { position: relative; }
 /* Libellé lu par les lecteurs d'écran (et rappelé dans l'infobulle) : à l'écran, la balle et le nombre suffisent, et l'en-tête tient sur une ligne. */
 .caught-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.trainer-title { font-weight: 800; font-size: 0.78rem; padding: 0.1rem 0.45rem; border-radius: var(--radius-xs); color: color-mix(in srgb, var(--gold) 55%, var(--text)); background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.trainer-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 0.78rem; padding: 0.1rem 0.45rem; border-radius: var(--radius-xs); color: color-mix(in srgb, var(--gold) 55%, var(--text)); background: color-mix(in srgb, var(--gold) 18%, transparent); }
 .rewards { max-height: 58vh; overflow: auto; padding: 0.75rem 0.1rem 0.5rem; }
 .rewards-summary { display: flex; align-items: center; gap: 0.9rem; padding: 0.8rem 1rem; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); background: color-mix(in srgb, var(--gold) 10%, var(--surface-2)); }
 .rewards-summary p { margin: 0.15rem 0 0; }
@@ -1297,6 +1297,23 @@ html[data-cursor] :is(input:not([type='checkbox']):not([type='radio']):not([type
 .quick-search-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.5rem 0.3rem 0.7rem; border-radius: var(--radius-pill); border: 1px solid var(--border); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); font: 600 0.85rem/1.4 var(--font-body); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
 .quick-search-btn:hover { border-color: var(--accent); color: var(--text); }
 .quick-search-btn + .caught-counter { margin-left: 0; }
+/* En-tête sur une seule ligne quand il y a la place pour tout sauf le titre : le titre de dresseur (longueur variable)
+   se raccourcit alors avec « … » au lieu de faire passer les derniers boutons à la ligne. En dessous, l'en-tête passe sur deux lignes. */
+@media (min-width: 1100px) {
+  .header-inner { flex-wrap: nowrap; }
+  .header-inner > * { flex: none; }
+  .header-inner > .caught-counter { flex: 0 1 auto; min-width: 0; }
+  .caught-counter > :not(.trainer-title) { flex: none; }
+}
+/* Trop peu de place pour un titre lisible : il n'est plus que dans l'infobulle du compteur et l'onglet Récompenses. */
+@media (min-width: 1100px) and (max-width: 1179px) {
+  .trainer-title { display: none; }
+}
+/* Sous 1280 px, le raccourci clavier laisse sa place au titre (il reste dans l'infobulle de la loupe). */
+@media (max-width: 1279px) {
+  .quick-search-btn kbd { display: none; }
+  .quick-search-btn { padding: 0.3rem 0.6rem; }
+}
 kbd { font: 600 0.72rem/1 var(--font-body); padding: 0.2rem 0.4rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--surface-2); color: var(--text); }
 .quick-search { width: min(560px, 94vw); margin-top: 12vh; padding: 0; }
 .quick-search-body { display: grid; gap: 0.6rem; padding: 0.9rem; }
