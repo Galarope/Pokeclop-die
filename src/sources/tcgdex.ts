@@ -97,7 +97,8 @@ export function buildCardsUrl(q: CardQuery): string {
   else if (q.setIds?.length) p.set('set.id', `eq:${q.setIds.join('|')}`);
   if (q.rarity) p.append('rarity', `eq:${q.rarity}`);
   if (q.rarities?.length) p.append('rarity', `eq:${q.rarities.join('|')}`);
-  if (q.type) p.set('types', `eq:${q.type}`);
+  const included = [...(q.type ? [q.type] : []), ...(q.types ?? [])];
+  if (included.length) p.set('types', `eq:${included.join('|')}`);
   for (const t of q.excludeTypes ?? []) p.append('types', `neq:${t}`);
   if (q.stage) p.set('stage', `eq:${q.stage}`);
   if (q.hpMin !== undefined) p.append('hp', `gte:${q.hpMin}`);

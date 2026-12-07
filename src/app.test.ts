@@ -5,7 +5,7 @@ import { CardTile } from './components/Cards';
 import { cached, clearCache } from './lib/cache';
 import { mapLimit, normalize } from './lib/utils';
 import { buildCardsUrl, cleanIllustrators, imageUrl, setIdOf, tcgdex } from './sources/tcgdex';
-import { raritiesAtLeast, raritiesBetween, rarityLevel, UNRANKED_RARITIES } from './sources/tcgdexRarities';
+import { raritiesAtLeast, raritiesBetween, raritiesStrictlyBetween, rarityLevel, UNRANKED_RARITIES } from './sources/tcgdexRarities';
 import { releaseYear, NO_MATCH, parseTypeList, resolveSetFilter, serieLabel, serieYears, setIdsReleasedBetween } from './lib/cardFilters';
 import type { SetRelease } from './domain/types';
 import { getPokemonList, parseCsv, toEvolutionTree, describeEvolution } from './api/pokeapi';
@@ -41,6 +41,8 @@ describe('tcgdex helpers', () => {
     ).replace(/\+/g, ' ');
     expect(url).toContain('rarity=eq:Rare&rarity=eq:Rare|Ultra Rare');
     expect(url).toContain('types=eq:Eau&types=neq:Feu&types=neq:Psy');
+    // Plusieurs types inclus : l'un ou l'autre.
+    expect(decodeURIComponent(buildCardsUrl({ lang: 'fr', types: ['Feu', 'Dragon'], excludeTypes: ['Eau'] }))).toContain('types=eq:Feu|Dragon&types=neq:Eau');
   });
 
   it('nettoie la liste des illustrateurs', () => {
@@ -172,6 +174,11 @@ describe('rareté minimum', () => {
     expect(raritiesBetween(5, 0, sample)).toEqual(['Ultra Rare', 'Crown']);
     expect(raritiesBetween(4, 3, sample)).toEqual([]);
     expect(raritiesBetween(2, 2, sample)).toEqual(['Uncommon']);
+    // Bornes strictes : « supérieure à Rare » exclut Rare, « inférieure à Ultra rare » exclut Ultra rare.
+    expect(raritiesStrictlyBetween(3, 0, sample)).toEqual(['Holo Rare', 'Ultra Rare', 'Crown']);
+    expect(raritiesStrictlyBetween(0, 3, sample)).toEqual(['Common', 'Uncommon']);
+    expect(raritiesStrictlyBetween(2, 5, sample)).toEqual(['Rare', 'Holo Rare']);
+    expect(raritiesStrictlyBetween(3, 4, sample)).toEqual([]);
   });
 });
 

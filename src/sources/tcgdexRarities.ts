@@ -94,3 +94,10 @@ export const raritiesBetween = (min: number, max: number, rarities: readonly str
     const level = rarityLevel(r);
     return level !== undefined && (!min || level >= min) && (!max || level <= max);
   });
+
+/** Raretés strictement au-dessus du niveau `above` et strictement en dessous de `below` (0 = pas de borne). */
+export const raritiesStrictlyBetween = (above: number, below: number, rarities: readonly string[]): string[] =>
+  rarities.filter((r) => {
+    const level = rarityLevel(r);
+    return level !== undefined && (!above || level > above) && (!below || level < below);
+  });

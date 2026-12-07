@@ -330,7 +330,10 @@ main:has(.cards-layout) { width: min(92vw, 2000px); }
 .type-toggle { font: inherit; font-size: 0.82rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color 0.2s, background 0.2s, scale 0.2s var(--ease-spring); }
 .type-toggle:hover:not(:disabled) { border-color: var(--accent); scale: 1.05; }
 /* Fond assombri : le blanc sur l'accent clair du thème sombre serait trop peu contrasté pour ce petit texte. */
-.type-toggle[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 75%, #000); border-color: var(--accent); color: #fff; text-decoration: line-through; }
+.type-toggle.is-in { background: color-mix(in srgb, var(--accent) 80%, #000); border-color: var(--accent); color: #fff; }
+.type-toggle.is-out { background: transparent; border-style: dashed; color: var(--muted); text-decoration: line-through; opacity: 0.8; }
+.type-grid { gap: 0.4rem; }
+.type-grid sup { font-size: 0.65em; }
 .type-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .cards-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1.75rem; align-items: start; }
@@ -339,6 +342,22 @@ main:has(.cards-layout) { width: min(92vw, 2000px); }
 /* Le panneau défile : sans ça, les boutons (overflow: hidden pour leur reflet) se feraient écraser en hauteur. */
 .filters-side > * { flex-shrink: 0; }
 .filters-toggle { display: none; margin-bottom: 0.75rem; }
+/* Filtres des cartes : sections repliables, bornes sur une ligne, pied collant */
+.filter-section { border-top: 1px solid var(--border); padding-top: 0.2rem; }
+.filter-section > summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; font: 800 0.88rem/1.2 var(--font-display); color: var(--text); letter-spacing: -0.01em; }
+.filter-section > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: rotate 0.2s; }
+.filter-section:not([open]) > summary::after { rotate: -90deg; }
+.filter-section > summary::-webkit-details-marker { display: none; }
+.filter-count { min-width: 1.35rem; padding: 0.1rem 0.4rem; border-radius: 999px; background: var(--accent); color: #fff; font: 800 0.72rem/1.2 var(--font-body); text-align: center; }
+.filter-section-body { display: grid; gap: 0.85rem; padding: 0.2rem 0 0.9rem; }
+.field-range .range-label { font-weight: 600; color: var(--muted); }
+.field-range:disabled { opacity: 0.55; }
+.field-hint { font-weight: 600; color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+.field-hint.warn { color: #c2410c; }
+@media (prefers-color-scheme: dark) { .field-hint.warn { color: #fb923c; } }
+.filters-footer { position: sticky; bottom: -1.1rem; margin: 0 -1.1rem -1.1rem; padding: 0.75rem 1.1rem 1.1rem; background: linear-gradient(transparent, var(--surface-solid) 35%); }
+.filters-footer .btn { width: 100%; }
+
 @media (max-width: 800px) {
   .cards-layout { grid-template-columns: 1fr; }
   .filters-toggle { display: inline-flex; }

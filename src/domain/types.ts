@@ -137,6 +137,8 @@ export interface CardQuery {
   /** raretés acceptées (l'une ou l'autre) ; se cumule avec `rarity` */
   rarities?: string[];
   type?: string;
+  /** types acceptés (l'un ou l'autre) ; se cumule avec `type` */
+  types?: string[];
   /** types refusés ; les cartes sans type (ex. Dresseurs) sont alors exclues aussi */
   excludeTypes?: string[];
   stage?: string;
