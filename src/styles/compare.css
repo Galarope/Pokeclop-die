@@ -1,0 +1,34 @@
+/* Page Comparer : tableau et radar des statistiques. */
+
+.compare-selectors { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.compare-selectors .field { flex: 1 1 16rem; }
+.compare-table { width: 100%; border-collapse: collapse; }
+/* Radar des stats (page Comparer) : couleurs de série validées (CVD) pour le fond clair et pour le fond sombre */
+.stat-radar { --series-1: #257de0; --series-2: #f47230; margin: 0.5rem auto 1.5rem; max-width: 520px; }
+:root[data-scheme='dark'] .stat-radar { --series-1: #338ced; --series-2: #e76624; }
+.radar-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.4rem; }
+.radar-legend li { display: inline-flex; align-items: center; gap: 0.45rem; }
+.radar-plot { position: relative; }
+.radar-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.radar-ring { fill: none; stroke: var(--border); stroke-width: 1; }
+.radar-axis { stroke: var(--border); stroke-width: 1; }
+.radar-axis.active { stroke: var(--border-strong); stroke-width: 1.5; }
+.radar-tick { font: 500 10px var(--font-body); fill: var(--muted); paint-order: stroke; stroke: var(--surface-solid); stroke-width: 3px; stroke-linejoin: round; }
+.radar-label { font: 700 12.5px var(--font-body); fill: var(--muted); }
+.radar-label.active { fill: var(--text); }
+.radar-area { stroke-width: 2; stroke-linejoin: round; }
+.radar-area.s1 { fill: color-mix(in srgb, var(--series-1) 16%, transparent); stroke: var(--series-1); }
+.radar-area.s2 { fill: color-mix(in srgb, var(--series-2) 14%, transparent); stroke: var(--series-2); stroke-dasharray: 7 4; }
+.radar-line { stroke-width: 2.5; stroke-linecap: round; }
+.radar-line.s1 { stroke: var(--series-1); }
+.radar-line.s2 { stroke: var(--series-2); stroke-dasharray: 6 3; }
+.radar-dot { stroke: var(--surface-solid); stroke-width: 2; transition: r 0.15s; }
+.radar-dot.s1 { fill: var(--series-1); }
+.radar-dot.s2 { fill: var(--series-2); }
+.radar-hit { fill: transparent; outline: none; cursor: default; }
+.radar-hit:focus-visible { fill: color-mix(in srgb, var(--accent) 8%, transparent); }
+.radar-tip { position: absolute; z-index: 2; pointer-events: none; display: grid; gap: 0.2rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: var(--surface-solid); border: 1px solid var(--border-strong); box-shadow: var(--shadow); color: var(--text); font: 500 0.82rem/1.35 var(--font-body); white-space: nowrap; }
+.radar-tip span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.radar-tip b { font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 0.6rem; }
+
+.compare-table th, .compare-table td { padding: 0.7rem; border-bottom: 1px solid var(--border); text-align: left; min-width: 10rem; }

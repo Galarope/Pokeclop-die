@@ -1,0 +1,77 @@
+/* Réinitialisation, typographie, utilitaires, animations partagées et fond animé. */
+
+* { box-sizing: border-box; }
+html { min-height: 100%; background: var(--bg); scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 1rem/1.55 var(--font-body);
+  color: var(--text);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: color 0.15s; }
+a:hover { color: var(--accent-2); }
+h1, h2, h3, h4 { letter-spacing: -0.02em; line-height: 1.15; }
+h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.3rem, 6.5vw, 4.6rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  margin: 0.8rem 0 0.6rem;
+  width: fit-content;
+  background: var(--grad);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* Un seul aller-retour : animer background-position repeint le titre à chaque image, tant que l'animation dure. */
+  animation: grad-shift 9s ease-in-out 2 alternate;
+  padding-bottom: 0.06em;
+}
+h2 { margin-top: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.25rem, 2.6vw, 1.7rem); letter-spacing: -0.03em; }
+h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; }
+img { max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
+.container { width: min(1240px, 100% - 2rem); margin-inline: auto; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.num { font-variant-numeric: tabular-nums; margin: 0; }
+.missing { color: var(--muted); cursor: help; }
+/* Visible des seuls lecteurs d'écran. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; background: #000; color: #fff; padding: 0.5rem 1rem; z-index: 100; border-radius: 0 0 var(--radius-sm) 0; }
+.skip:focus { left: 0; }
+
+@keyframes grad-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
+@keyframes pop-in { from { opacity: 0; scale: 0.6; } }
+@keyframes float { from { translate: 0 -6px; } to { translate: 0 8px; } }
+@keyframes drift-a { to { transform: translate(18vw, 12vh) scale(1.15); } }
+@keyframes drift-b { to { transform: translate(-16vw, 18vh) scale(0.9); } }
+@keyframes drift-c { to { transform: translate(10vw, -16vh) scale(1.2); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Fond : calque fixe composité (plus de background-attachment: fixed, qui repeint à chaque défilement). */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(var(--dot) 1px, transparent 1.6px) 0 0 / 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 0%, transparent 75%);
+}
+.blob { position: absolute; width: 62vmax; aspect-ratio: 1; border-radius: 50%; opacity: var(--blob-opacity); will-change: transform; animation: 34s ease-in-out infinite alternate; }
+.blob-1 { top: -30vmax; left: -18vmax; background: radial-gradient(circle, var(--accent) 0%, transparent 62%); animation-name: drift-a; }
+.blob-2 { top: -10vmax; right: -30vmax; background: radial-gradient(circle, var(--accent-2) 0%, transparent 62%); animation-name: drift-b; animation-duration: 42s; }
+.blob-3 { bottom: -40vmax; left: 20vw; background: radial-gradient(circle, var(--accent-3) 0%, transparent 62%); animation-name: drift-c; animation-duration: 50s; opacity: calc(var(--blob-opacity) * 0.7); }
+/* Le flou des pop-ups serait recalculé à chaque image si le fond bougeait derrière. */
+html:has(dialog[open]) :is(.blob, h1, .mascot), html:has(dialog[open]) .eyebrow::before { animation-play-state: paused; }
+
+.page-enter { animation: rise-in 0.55s var(--ease-out); }

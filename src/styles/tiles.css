@@ -1,0 +1,150 @@
+/* Grilles, tuiles (Pokémon, cartes du JCC), badges de type et logos d'extensions. */
+
+/* Grilles et tuiles */
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.pokemon-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.cards-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+.forms-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+
+/*
+ * content-visibility impose un découpage (paint containment) au bord de chaque cellule : sans marge, l'élévation,
+ * l'inclinaison et la lueur au survol seraient coupées. La marge intérieure reste plus petite que l'espacement de la
+ * grille, donc les cellules voisines ne se chevauchent jamais au-dessus d'une tuile.
+ */
+.pokemon-grid > li, .cards-grid > li { content-visibility: auto; padding: 16px; margin: -16px; overflow-clip-margin: 24px; }
+.pokemon-grid > li { contain-intrinsic-size: auto 262px; }
+/* Point d'accroche de l'affichage par tranches (useProgressiveList). */
+.grid-sentinel { height: 1px; }
+.cards-grid > li { contain-intrinsic-size: auto 390px; }
+.pokemon-grid > li:hover, .cards-grid > li:hover { position: relative; z-index: 2; }
+/* Entrée en cascade ; sans sibling-index() (navigateurs anciens), la déclaration est ignorée et tout entre d'un coup. */
+.pokemon-grid > li, .cards-grid > li, .regions-grid > li, .team-grid > li { animation: rise-in 0.6s var(--ease-out) backwards; animation-delay: 0s; }
+.pokemon-grid > li, .cards-grid > li { animation-delay: calc(min(sibling-index(), 28) * 26ms); }
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  text-align: center;
+  padding: 0.9rem;
+  height: 100%;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+  transition: translate 0.35s var(--ease-spring), box-shadow 0.3s, border-color 0.2s;
+}
+a.tile, button.tile { cursor: pointer; }
+a.tile:hover, button.tile:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); box-shadow: var(--shadow-hover); translate: 0 -4px; }
+button.tile:focus-visible { translate: 0 -4px; }
+.tile.static { cursor: default; }
+
+/* Tuiles teintées par le type (--c : type principal, --c2 : second type) */
+.typed {
+  --c: var(--accent);
+  --c2: var(--c);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 40%, transparent) 0, transparent 62%),
+    linear-gradient(155deg, color-mix(in srgb, var(--c) 22%, var(--surface-solid)) 0%, color-mix(in srgb, var(--c2) 13%, var(--surface-solid)) 100%);
+  border-color: color-mix(in srgb, var(--c) 32%, var(--border));
+}
+.typed::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 82%;
+  aspect-ratio: 1;
+  top: -16%;
+  right: -26%;
+  background: var(--c);
+  opacity: 0.17;
+  -webkit-mask: var(--pokeball) center / contain no-repeat;
+  mask: var(--pokeball) center / contain no-repeat;
+  transition: rotate 0.9s var(--ease-out), opacity 0.3s;
+}
+.typed:hover::before { rotate: 120deg; opacity: 0.28; }
+a.typed:hover, button.typed:hover { border-color: color-mix(in srgb, var(--c) 65%, transparent); box-shadow: 0 16px 30px -16px color-mix(in srgb, var(--c) 80%, transparent), inset 0 1px 0 #ffffff1a; }
+
+.pokemon-tile { padding-top: 0.75rem; }
+.pokemon-tile > .num { align-self: flex-start; font: 700 0.7rem/1 var(--font-display); letter-spacing: 0.02em; color: color-mix(in srgb, var(--c) 30%, var(--text)); }
+.pokemon-tile img, .team-card img { filter: drop-shadow(0 10px 10px #0000003d); transition: scale 0.45s var(--ease-spring), translate 0.45s var(--ease-spring); }
+.pokemon-tile img { margin: 0.1rem 0 0.25rem; }
+.pokemon-tile:hover img, .team-card:hover img { scale: 1.14; translate: 0 -6px; }
+.pokemon-tile strong { font-weight: 800; font-size: 1.02rem; letter-spacing: -0.015em; line-height: 1.2; }
+
+/* Inclinaison 3D au survol (voir useTiltEffect) : --px/--py vont de 0 à 1, --mx/--my sont en %. */
+.tilt { --tilt: 14deg; transform-origin: 50% 50%; transition: transform 0.6s var(--ease-out), translate 0.35s var(--ease-spring), box-shadow 0.3s, border-color 0.2s; }
+.tilt.is-tilting {
+  transform: perspective(820px) rotateX(calc((0.5 - var(--py, 0.5)) * var(--tilt))) rotateY(calc((var(--px, 0.5) - 0.5) * var(--tilt)));
+  transition: transform 0.12s linear, translate 0.35s var(--ease-spring), box-shadow 0.3s, border-color 0.2s;
+}
+.tilt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #ffffff59, transparent 48%);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.tilt.is-tilting::after { opacity: 1; }
+.pokemon-tile.tilt::after { mix-blend-mode: soft-light; }
+.card-tile.tilt { position: relative; --tilt: 18deg; }
+
+/* Cartes du JCC : reflet holographique sur l'illustration */
+.card-tile { background: color-mix(in srgb, var(--surface) 70%, transparent); padding: 0.7rem 0.7rem 0.9rem; gap: 0.25rem; }
+.card-art { position: relative; display: block; width: 100%; border-radius: 4.5% / 3.3%; overflow: hidden; line-height: 0; box-shadow: 0 10px 22px -12px #000c; }
+.card-art img { width: 100%; aspect-ratio: 245 / 342; object-fit: contain; border-radius: 0; }
+.card-art::before, .card-art::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.card-art::before {
+  background: repeating-linear-gradient(110deg, #ff3d8b 0%, #ffd23f 7%, #3dffc8 14%, #3d9bff 21%, #b13dff 28%, #ff3d8b 35%);
+  background-size: 260% 260%;
+  background-position: var(--mx, 50%) var(--my, 50%);
+  mix-blend-mode: color-dodge;
+}
+.card-art::after { background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #ffffffa8 0%, #ffffff26 22%, transparent 52%); mix-blend-mode: overlay; }
+.is-tilting .card-art::before, .card-art.is-tilting::before { opacity: 0.32; }
+.is-tilting .card-art::after, .card-art.is-tilting::after { opacity: 1; }
+.card-tile strong { margin-top: 0.45rem; font-weight: 800; line-height: 1.2; }
+.card-tile .no-image, .card-figure.no-image { align-content: end; padding-bottom: 22%; width: 100%; aspect-ratio: 245 / 342; border-radius: 4.5% / 3.3%; border: 2px dashed var(--border-strong); position: relative; overflow: hidden; }
+.card-tile .no-image::before { content: ''; position: absolute; width: 55%; aspect-ratio: 1; top: 18%; background: var(--muted); opacity: 0.18; -webkit-mask: var(--pokeball) center / contain no-repeat; mask: var(--pokeball) center / contain no-repeat; }
+.no-image { display: grid; place-items: center; min-height: 80px; color: var(--muted); font-size: 0.85rem; text-align: center; padding: 0.5rem; }
+.badges { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: center; }
+.badges.left { justify-content: flex-start; }
+
+/* Badges de type : toujours avec leur libellé, la couleur n'est jamais seule. */
+.type {
+  --c: var(--t-normal);
+  display: inline-block;
+  padding: 0.2rem 0.75rem;
+  border-radius: var(--radius-control);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 2px #0000008c;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 88%, #fff), color-mix(in srgb, var(--c) 72%, #000));
+  box-shadow: inset 0 1px 0 #ffffff59, inset 0 -2px 0 #00000026, 0 4px 10px -4px color-mix(in srgb, var(--c) 80%, transparent);
+}
+.type-normal { --c: var(--t-normal); } .type-fire { --c: var(--t-fire); } .type-water { --c: var(--t-water); }
+.type-grass { --c: var(--t-grass); } .type-electric { --c: var(--t-electric); } .type-ice { --c: var(--t-ice); }
+.type-fighting { --c: var(--t-fighting); } .type-poison { --c: var(--t-poison); } .type-ground { --c: var(--t-ground); }
+.type-flying { --c: var(--t-flying); } .type-psychic { --c: var(--t-psychic); } .type-bug { --c: var(--t-bug); }
+.type-rock { --c: var(--t-rock); } .type-ghost { --c: var(--t-ghost); } .type-dragon { --c: var(--t-dragon); }
+.type-dark { --c: var(--t-dark); } .type-steel { --c: var(--t-steel); } .type-fairy { --c: var(--t-fairy); }
+/* Types clairs : texte sombre, le blanc y serait illisible. */
+.type:is(.type-electric, .type-ice, .type-rock, .type-fairy, .type-flying, .type-normal, .type-ground, .type-bug) { color: #17122b; text-shadow: 0 1px 0 #ffffff59; }
+
+/* Logos d'extensions : toujours bornés */
+.set-logo { height: 56px; width: auto; max-width: 100%; object-fit: contain; }
+.set-logo-large { max-height: 90px; max-width: min(280px, 100%); width: auto; object-fit: contain; filter: drop-shadow(0 10px 20px #00000040); }
+.set-logo-small { height: 24px; width: auto; max-width: 96px; object-fit: contain; }

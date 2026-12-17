@@ -123,7 +123,7 @@ export const CaptureCounter = memo(function CaptureCounter() {
       >
         <span className="ball counter-ball" aria-hidden="true" />
         <span className="trainer-title">{title.label}</span>
-        <span className="caught-label">Pokémon attrapés : </span>
+        <span className="sr-only">Pokémon attrapés : </span>
         <strong key={total}>{total}</strong>
         {unseen.length > 0 && (
           <span className="reward-dot" title="Nouvelle récompense">

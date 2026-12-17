@@ -1,0 +1,42 @@
+/* Paramètres : bouton, pop-up, sélecteurs segmentés, pastilles de thème, interrupteurs. */
+
+.settings-btn { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--border); font-size: 1.15rem; line-height: 1; cursor: pointer; transition: background 0.2s, scale 0.25s var(--ease-spring); }
+.settings-btn > span { transition: rotate 0.6s var(--ease-spring); }
+.settings-btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); scale: 1.05; }
+.settings-btn:hover > span { rotate: 90deg; }
+.settings { width: min(560px, 94vw); max-height: 90vh; }
+.settings-body { padding: 1.25rem; }
+.settings section { margin-top: 1rem; }
+.settings h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.35rem; }
+.setting { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.7rem 0; border-top: 1px solid var(--border); }
+.setting-text { display: grid; gap: 0.1rem; flex: 1 1 14rem; }
+.setting-label { font-weight: 700; }
+label.setting { cursor: pointer; }
+.segmented { display: inline-flex; gap: 0.2rem; padding: 0.2rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--border); }
+.segmented button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.8rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font: 700 0.88rem/1.2 var(--font-body); cursor: pointer; transition: background 0.2s, color 0.2s; }
+.segmented button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.segmented button[aria-checked='true'] { color: #fff; background: var(--grad-ui); }
+/* Pastilles de thème : couleurs fixes, pour montrer chaque thème quel que soit le thème actif. */
+.theme-swatch { display: inline-block; width: 0.95rem; height: 0.95rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #ffffffb0; }
+.theme-swatch-classic { background: conic-gradient(#6a46ff 0 33.3%, #ec3d8a 0 66.6%, #0aa2d4 0); }
+.theme-swatch-shiny { background: conic-gradient(#e6b422 0 33.3%, #4fd1c5 0 66.6%, #16140f 0); }
+.theme-swatch-legend { background: conic-gradient(#3d3fa8 0 33.3%, #e0bf5a 0 66.6%, #c9cfea 0); }
+.theme-swatch-mustebouee { background: conic-gradient(#f0923a 0 50%, #2f7fc1 0 75%, #f2c46d 0); }
+.theme-swatch-retro { background: conic-gradient(#0f380f 0 25%, #306230 0 50%, #8bac0f 0 75%, #c4cfa1 0); }
+.theme-swatch-pokedex { background: linear-gradient(#c0392b 0 46%, #22232f 46% 54%, #fbf8f3 54%); }
+.switch { appearance: none; flex: none; position: relative; width: 2.6rem; height: 1.5rem; margin: 0; border-radius: var(--radius-full); background: color-mix(in srgb, var(--text) 18%, transparent); cursor: pointer; transition: background 0.2s; }
+.switch::after { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0000004d; transition: translate 0.25s var(--ease-spring); }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { translate: 1.1rem 0; }
+.setting-block { display: grid; }
+.theme-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.45rem; }
+.theme-grid button { width: 100%; height: 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.2rem 0.55rem; padding: 0.55rem 0.7rem; text-align: left; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 700 0.88rem/1.25 var(--font-body); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.theme-grid button .theme-swatch { width: 1.3rem; height: 1.3rem; box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px var(--border-strong); }
+.theme-grid button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.theme-grid button[aria-pressed='true'] { border-color: var(--accent); background: var(--selected); }
+.theme-grid button:disabled { cursor: not-allowed; opacity: 0.75; }
+.theme-grid button:disabled .theme-swatch { filter: grayscale(1); opacity: 0.5; }
+.theme-lock { grid-column: 1 / -1; font-weight: 500; color: var(--muted); }
+.settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.settings-foot p { margin: 0; }
+.settings-foot .btn { flex: none; }

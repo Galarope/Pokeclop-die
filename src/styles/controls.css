@@ -1,0 +1,128 @@
+/* Boutons, champs de saisie et panneau de filtres. */
+
+/* Boutons */
+.btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.93rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: translate 0.2s var(--ease-spring), scale 0.15s, box-shadow 0.25s, border-color 0.2s, color 0.2s, background 0.2s;
+}
+.btn:hover:not(:disabled) { translate: 0 -2px; border-color: color-mix(in srgb, var(--accent) 65%, transparent); color: var(--text); box-shadow: var(--shadow-hover); }
+.btn:active:not(:disabled) { translate: 0 0; scale: 0.96; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.primary { color: #fff; background: var(--grad-ui); background-size: 180% 100%; border-color: transparent; box-shadow: 0 10px 26px -12px var(--accent-2), inset 0 1px 0 #ffffff45; transition: translate 0.2s var(--ease-spring), scale 0.15s, box-shadow 0.25s, background-position 0.6s var(--ease-out); }
+.btn.primary:hover:not(:disabled) { color: #fff; background-position: 100% 0; box-shadow: 0 16px 34px -12px var(--accent-2), inset 0 1px 0 #ffffff45; }
+.btn.primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #ffffff70 50%, transparent 65%); translate: -110% 0; transition: translate 0.75s var(--ease-out); pointer-events: none; }
+.btn.primary:hover::after { translate: 110% 0; }
+.btn-danger { color: #fff; background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: transparent; }
+.btn.btn-danger:hover:not(:disabled) { color: #fff; border-color: transparent; box-shadow: 0 12px 28px -12px var(--red); }
+.small-btn { padding: 0.28rem 0.8rem; font-size: 0.84rem; }
+.linklike { background: none; border: 0; font: inherit; color: var(--accent); cursor: pointer; padding: 0; text-align: left; }
+
+/* Champs */
+.filters { display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: end; margin-bottom: 1.25rem; }
+.filters-bar { padding: 0.9rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); min-width: 170px; flex: 1 1 170px; }
+/* Socle commun des champs de saisie (filtres, équipe, recherche rapide, curseurs…) ; chaque contexte n'ajuste que taille et marges.
+   Liste de sélecteurs, pas :is(), pour garder la spécificité de chacun (le select ajoute sa flèche plus bas). */
+.field input,
+.field select,
+.field-range input,
+.team-form input[type='text'],
+.team-actions input[type='text'],
+.builder-search input,
+.builder-select,
+.share-url,
+.cursor-panel input,
+.quick-search input {
+  font: inherit;
+  letter-spacing: normal;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  max-width: 100%;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.field input, .field select, .field-range input, .team-form input[type='text'], .team-actions input[type='text'] { font-size: 0.95rem; font-weight: 500; padding: 0.62rem 0.85rem; }
+.field select {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 12.5px) 52%;
+  background-size: 5.5px 5.5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.field select:disabled { opacity: 0.55; cursor: not-allowed; }
+.field input:hover, .field select:hover:not(:disabled), .field-range input:hover,
+.builder-select:hover, .share-url:hover, .builder-search input:hover:not(:disabled), .cursor-panel input:hover, .quick-search input:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.field input:focus, .field select:focus, .field-range input:focus, .team-actions input[type='text']:focus, .team-form input:focus,
+.builder-search input:focus, .builder-select:focus, .share-url:focus, .cursor-panel input:focus, .quick-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 24px -12px var(--accent);
+}
+.field input[type='search'] {
+  padding-left: 2.4rem;
+  background-image: radial-gradient(circle at 50% 50%, transparent 4.2px, var(--muted) 4.6px 6px, transparent 6.4px), linear-gradient(45deg, transparent 45%, var(--muted) 45% 60%, transparent 60%);
+  background-size: 16px 16px, 7px 7px;
+  background-position: 13px 50%, 24px calc(50% + 6px);
+  background-repeat: no-repeat;
+}
+.team-actions input[type='text'] { min-width: 14rem; }
+.field-range { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; border: 0; padding: 0; margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.field-range legend { padding: 0; margin-bottom: 0.3rem; }
+.field-range input { flex: 1 1 0; min-width: 0; }
+.field-range small { flex-basis: 100%; font-weight: 500; }
+.type-toggle { font: inherit; font-size: 0.82rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color 0.2s, background 0.2s, scale 0.2s var(--ease-spring); }
+.type-toggle:hover:not(:disabled) { border-color: var(--accent); scale: 1.05; }
+.type-toggle.is-in { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.type-toggle.is-out { background: transparent; border-style: dashed; color: var(--muted); text-decoration: line-through; opacity: 0.8; }
+.type-grid { gap: 0.4rem; }
+.type-grid sup { font-size: 0.65em; }
+.type-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.cards-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.filters-side { flex-direction: column; align-items: stretch; flex-wrap: nowrap; position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; padding: 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 0; scrollbar-width: thin; }
+.filters-side .field { min-width: 0; flex: none; }
+/* Le panneau défile : sans ça, les boutons (overflow: hidden pour leur reflet) se feraient écraser en hauteur. */
+.filters-side > * { flex-shrink: 0; }
+.filters-toggle { display: none; margin-bottom: 0.75rem; }
+/* Filtres des cartes : sections repliables, bornes sur une ligne, pied collant */
+.filter-section { border-top: 1px solid var(--border); padding-top: 0.2rem; }
+.filter-section > summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; font: 800 0.88rem/1.2 var(--font-display); color: var(--text); letter-spacing: -0.01em; }
+.filter-section > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: rotate 0.2s; }
+.filter-section:not([open]) > summary::after { rotate: -90deg; }
+.filter-section > summary::-webkit-details-marker { display: none; }
+.filter-count { min-width: 1.35rem; padding: 0.1rem 0.4rem; border-radius: var(--radius-control); background: var(--accent); color: var(--on-accent); font: 800 0.72rem/1.2 var(--font-body); text-align: center; }
+.filter-section-body { display: grid; gap: 0.85rem; padding: 0.2rem 0 0.9rem; }
+.field-range .range-label { font-weight: 600; color: var(--muted); }
+.field-range:disabled { opacity: 0.55; }
+.field-hint { font-weight: 600; color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+.field-hint.warn { color: #c2410c; }
+:root[data-scheme='dark'] .field-hint.warn { color: #fb923c; }
+.filters-footer { position: sticky; bottom: -1.1rem; margin: 0 -1.1rem -1.1rem; padding: 0.75rem 1.1rem 1.1rem; background: linear-gradient(transparent, var(--surface-solid) 35%); }
+.filters-footer .btn { width: 100%; }
+
+@media (max-width: 800px) {
+  .cards-layout { grid-template-columns: 1fr; }
+  .filters-toggle { display: inline-flex; }
+  .filters-side { display: none; position: static; max-height: none; margin-bottom: 1rem; }
+  .filters-side.open { display: flex; animation: rise-in 0.35s var(--ease-out); }
+}

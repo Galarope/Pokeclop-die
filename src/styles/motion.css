@@ -1,0 +1,11 @@
+/* Animations réduites (système ou paramètres) : doit rester en dernier pour tout neutraliser. */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .catch-layer, .summon-stage { display: none; }
+  .capture-ball { opacity: 1; }
+}
+/* Même chose quand l'utilisateur le choisit dans les paramètres. */
+:root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
+:root[data-motion='reduce'] :is(.catch-layer, .summon-stage) { display: none; }
+:root[data-motion='reduce'] .capture-ball { opacity: 1; }

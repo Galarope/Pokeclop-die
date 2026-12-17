@@ -1,0 +1,276 @@
+/* Polices, couleurs de base et valeurs dérivées, thèmes (clair, sombre, thèmes à débloquer). */
+
+@font-face {
+  font-family: 'Unbounded';
+  src: url('/fonts/unbounded-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/jakarta-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+:root {
+  --font-display: 'Unbounded', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, 'Segoe UI', sans-serif;
+
+  /* Couleurs de base : ce sont les seules qu'un thème a besoin de fixer. */
+  --bg: #f1f2fa;
+  --surface-solid: #ffffff;
+  --surface-2: var(--surface-solid);
+  --text: #11142a;
+  --muted: #586080;
+  --accent: #6a46ff;
+  --accent-2: #ec3d8a;
+  --accent-3: #0aa2d4;
+  --gold: #f5b400;
+  --red: #dc2626;
+  /* Texte posé sur un fond var(--accent) : blanc en clair ; en sombre, l'accent est clair et le blanc y serait illisible. */
+  --on-accent: #fff;
+  --grad: linear-gradient(115deg, #6a46ff 0%, #e0337f 50%, #e2570f 100%);
+  /* Fonds portant du texte blanc : sans l'extrémité orange, trop claire pour être lisible. */
+  --grad-ui: linear-gradient(115deg, #6a46ff 0%, #d62f7a 100%);
+  --blob-opacity: 0.34;
+
+  /* Valeurs dérivées des couleurs de base : elles suivent le thème sans qu'il ait à les redéclarer. */
+  --surface-alpha: 80%;
+  --surface: color-mix(in srgb, var(--surface-solid) var(--surface-alpha), transparent);
+  --border: color-mix(in srgb, var(--text) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 15%, transparent);
+  --dot: color-mix(in srgb, var(--text) 11%, transparent);
+  /* Fond d'une option choisie (curseurs, thèmes…). */
+  --selected: color-mix(in srgb, var(--accent) 16%, transparent);
+  --shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--text) 27%, transparent);
+  --shadow-hover: 0 2px 6px color-mix(in srgb, var(--text) 7%, transparent), 0 26px 50px -20px color-mix(in srgb, var(--accent) 60%, transparent);
+
+  --radius-lg: 10px;
+  --radius: 8px;
+  --radius-sm: 5px;
+  --radius-xs: 2px;
+  /* Boutons, badges, onglets : légèrement arrondis. --radius-full sert aux vraies pilules (interrupteurs). */
+  --radius-control: 6px;
+  --radius-full: 999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Silhouette de Pokéball, utilisée comme masque (la couleur vient du background). */
+  --pokeball: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='black'%3E%3Ccircle cx='50' cy='50' r='44' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' stroke-width='7'/%3E%3Cpath d='M6 50h28M66 50h28' stroke-width='9'/%3E%3Ccircle cx='50' cy='50' r='5' fill='black' stroke='none'/%3E%3C/svg%3E");
+
+  --t-normal: #9d9f97;
+  --t-fire: #ff7a33;
+  --t-water: #3f8bff;
+  --t-grass: #3cba5a;
+  --t-electric: #f0bd10;
+  --t-ice: #45cbdd;
+  --t-fighting: #e2475d;
+  --t-poison: #a85ddf;
+  --t-ground: #d38a43;
+  --t-flying: #7fa2ff;
+  --t-psychic: #ff5a92;
+  --t-bug: #91bb1c;
+  --t-rock: #bcab66;
+  --t-ghost: #6f64d4;
+  --t-dragon: #5565ff;
+  --t-dark: #625869;
+  --t-steel: #5a9db4;
+  --t-fairy: #f08ae1;
+
+  color-scheme: light;
+}
+
+/*
+ * Mode sombre : data-scheme est posé avant le premier rendu (index.html), selon le système ou le choix fait dans les paramètres.
+ * Les thèmes clairs ci-dessous ont la même spécificité et viennent après : ils ne doivent donc pas redéclarer les valeurs
+ * dérivées propres au sombre (surface, bordures, ombres), sinon leur version sombre devrait les rétablir.
+ */
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --bg: #060914;
+  --surface-solid: #0f1429;
+  --surface-2: #171e3b;
+  --text: #f1f3ff;
+  --muted: #9aa3c9;
+  --accent: #8d70ff;
+  --accent-2: #ff5ca6;
+  --accent-3: #34d3ff;
+  --gold: #ffcc33;
+  --on-accent: var(--bg);
+  --grad: linear-gradient(115deg, #8d70ff 0%, #ff5ca6 50%, #ffae4a 100%);
+  --grad-ui: linear-gradient(115deg, #7356ff 0%, #e23d8b 100%);
+  --blob-opacity: 0.5;
+  /* Panneaux translucides tirés de --surface-2, plus clair que le fond opaque. */
+  --surface-alpha: 72%;
+  --surface: color-mix(in srgb, var(--surface-2) var(--surface-alpha), transparent);
+  --border: color-mix(in srgb, var(--text) 7%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 14%, transparent);
+  --dot: color-mix(in srgb, var(--text) 8%, transparent);
+  --shadow: 0 1px 0 #ffffff08 inset, 0 16px 40px -20px #000;
+  --shadow-hover: 0 1px 0 #ffffff10 inset, 0 28px 56px -22px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* Thème « Pokédex » : rouge Pokéball, bleu et jaune, en teintes adoucies (fond crème le jour, bleu nuit la nuit). */
+:root[data-theme='pokedex'] {
+  --bg: #f1ece4;
+  --surface-solid: #fbf8f3;
+  --text: #22232f;
+  --muted: #626474;
+  --accent: #c0392b;
+  --accent-2: #3a62b5;
+  --accent-3: #e0b43a;
+  --gold: #d9a520;
+  --grad: linear-gradient(115deg, #c63a2b 0%, #b0303a 40%, #3a55a8 100%);
+  --grad-ui: linear-gradient(115deg, #c0392b 0%, #9a2329 100%);
+  --blob-opacity: 0.16;
+  --shadow-hover: 0 2px 6px color-mix(in srgb, var(--text) 7%, transparent), 0 26px 50px -20px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+:root[data-theme='pokedex'][data-scheme='dark'] {
+  --bg: #0f1220;
+  --surface-solid: #151a2e;
+  --surface-2: #1c2240;
+  --text: #e9ebf5;
+  --muted: #9ea4c0;
+  --accent: #e2594e;
+  --accent-2: #e3b745;
+  --accent-3: #5b8bd9;
+  --gold: #e9bd4c;
+  --grad: linear-gradient(115deg, #e2594e 0%, #e0864a 50%, #e3b745 100%);
+  --grad-ui: linear-gradient(115deg, #c9402f 0%, #9c2229 100%);
+  --blob-opacity: 0.22;
+  --shadow-hover: 0 1px 0 #ffffff10 inset, 0 28px 56px -22px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+/* Bandeau rouge en haut de l'en-tête, comme le couvercle d'un Pokédex. */
+:root[data-theme='pokedex'] .site-header { border-top: 3px solid var(--accent); }
+
+/* Thèmes à débloquer avec les succès (rewards.ts). */
+/* Chromatique : or et turquoise, comme les reflets d'un shiny. */
+:root[data-theme='shiny'] {
+  --bg: #f4efe2;
+  --surface-solid: #fffbf0;
+  --text: #241f14;
+  --muted: #6b6350;
+  --accent: #946c00;
+  --accent-2: #1f8a8a;
+  --accent-3: #e3b230;
+  --gold: #c9971a;
+  --grad: linear-gradient(115deg, #a87800 0%, #c99a1c 45%, #1f8a8a 100%);
+  --grad-ui: linear-gradient(115deg, #946c00 0%, #6e5000 100%);
+  --blob-opacity: 0.2;
+}
+:root[data-theme='shiny'][data-scheme='dark'] {
+  --bg: #0e0d0a;
+  --surface-solid: #16140f;
+  --surface-2: #211e16;
+  --text: #f3eee0;
+  --muted: #b2a98f;
+  --accent: #e6b422;
+  --accent-2: #4fd1c5;
+  --accent-3: #f2d16b;
+  --gold: #f2d16b;
+  --grad: linear-gradient(115deg, #f2d16b 0%, #e6b422 50%, #4fd1c5 100%);
+  --grad-ui: linear-gradient(115deg, #a87c00 0%, #7a5a00 100%);
+  --blob-opacity: 0.24;
+}
+/* Légende : indigo profond, argent et or. */
+:root[data-theme='legend'] {
+  --bg: #eceef6;
+  --surface-solid: #fafbff;
+  --text: #15193a;
+  --muted: #565c80;
+  --accent: #3d3fa8;
+  --accent-2: #a8821f;
+  --accent-3: #8a93b8;
+  --gold: #b8902a;
+  --grad: linear-gradient(115deg, #3d3fa8 0%, #6b4fc2 50%, #a8821f 100%);
+  --grad-ui: linear-gradient(115deg, #3d3fa8 0%, #2a2c80 100%);
+  --blob-opacity: 0.2;
+}
+:root[data-theme='legend'][data-scheme='dark'] {
+  --bg: #070818;
+  --surface-solid: #0f1130;
+  --surface-2: #161a40;
+  --text: #eef0ff;
+  --muted: #a0a6cc;
+  --accent: #8c8ff0;
+  --accent-2: #e0bf5a;
+  --accent-3: #c9cfea;
+  --gold: #e0bf5a;
+  --grad: linear-gradient(115deg, #c9cfea 0%, #8c8ff0 50%, #e0bf5a 100%);
+  --grad-ui: linear-gradient(115deg, #4a4dc0 0%, #33358f 100%);
+  --blob-opacity: 0.34;
+}
+/* Mustébouée : orange, crème et bleu. */
+:root[data-theme='mustebouee'] {
+  --bg: #f9eee0;
+  --surface-solid: #fffaf3;
+  --text: #2a1f14;
+  --muted: #75624c;
+  --accent: #b85a0c;
+  --accent-2: #2f7fc1;
+  --accent-3: #f2c46d;
+  --gold: #d9a520;
+  --grad: linear-gradient(115deg, #d9731a 0%, #b85a0c 45%, #2f7fc1 100%);
+  --grad-ui: linear-gradient(115deg, #b85a0c 0%, #8f4508 100%);
+  --blob-opacity: 0.2;
+}
+:root[data-theme='mustebouee'][data-scheme='dark'] {
+  --bg: #120d08;
+  --surface-solid: #1c140d;
+  --surface-2: #261b11;
+  --text: #f8efe4;
+  --muted: #bba68c;
+  --accent: #f0923a;
+  --accent-2: #5aa8e6;
+  --accent-3: #f2c46d;
+  --gold: #f2c46d;
+  --grad: linear-gradient(115deg, #f2c46d 0%, #f0923a 50%, #5aa8e6 100%);
+  --grad-ui: linear-gradient(115deg, #c8620e 0%, #96480a 100%);
+  --blob-opacity: 0.28;
+}
+/*
+ * Rétro : les quatre verts d'un écran de console portable des années 90, titres en police à chasse fixe.
+ * Seul thème clair à forcer ses valeurs dérivées (contrastes plus marqués) : sa version sombre doit donc les rétablir.
+ */
+:root[data-theme='retro'] {
+  --font-display: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --bg: #c4cfa1;
+  --surface-solid: #dfe5c2;
+  --surface-2: #e6ebcd;
+  --text: #1f2a12;
+  --muted: #4a5a30;
+  --accent: #306230;
+  --accent-2: #0f380f;
+  --accent-3: #8bac0f;
+  --gold: #6b8c0f;
+  --grad: linear-gradient(115deg, #0f380f 0%, #306230 50%, #5f7f0f 100%);
+  --grad-ui: linear-gradient(115deg, #306230 0%, #0f380f 100%);
+  --blob-opacity: 0.18;
+  --surface-alpha: 82%;
+  --border: color-mix(in srgb, var(--text) 13%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 22%, transparent);
+  --dot: color-mix(in srgb, var(--text) 16%, transparent);
+  --shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--text) 31%, transparent);
+}
+:root[data-theme='retro'][data-scheme='dark'] {
+  --bg: #0f1a0f;
+  --surface-solid: #17261a;
+  --surface-2: #1e301f;
+  --text: #d8e8b0;
+  --muted: #9bb07a;
+  --accent: #9bbc0f;
+  --accent-2: #c4dc5a;
+  --accent-3: #8bac0f;
+  --gold: #c4dc5a;
+  --grad: linear-gradient(115deg, #c4dc5a 0%, #9bbc0f 50%, #5f8a2a 100%);
+  --grad-ui: linear-gradient(115deg, #306230 0%, #1f4a1f 100%);
+  --blob-opacity: 0.2;
+  --surface-alpha: 72%;
+  --border: color-mix(in srgb, var(--text) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 15%, transparent);
+  --dot: color-mix(in srgb, var(--text) 7%, transparent);
+  --shadow: 0 1px 0 #ffffff08 inset, 0 16px 40px -20px #000;
+}
+
+/* Texte agrandi (paramètres) : tout ce qui est en rem suit. */
+:root[data-text='large'] { font-size: 112.5%; }

@@ -1,0 +1,59 @@
+/* Curseurs personnalisés : sélecteur, invocation, application du curseur à la page. */
+
+/* Curseurs personnalisés : CursorPicker pose --cursor (image + point actif) sur <html> ; repli sur les curseurs natifs */
+.cursor-picker { position: relative; margin-left: auto; display: flex; padding: 0.2rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--border); }
+.cursor-picker > button { display: inline-flex; align-items: center; gap: 0.2rem; background: transparent; border: 2px solid transparent; border-radius: var(--radius-control); padding: 0.15rem 0.35rem; line-height: 0; color: var(--text); cursor: pointer; transition: background 0.2s, scale 0.25s var(--ease-spring); }
+.cursor-picker > button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); scale: 1.05; }
+.cursor-picker > button.active { border-color: var(--accent); background: var(--selected); }
+.cursor-picker > button img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.cursor-none { font-size: 1.2rem; line-height: 30px; width: 40px; text-align: center; }
+/* Invocation au centre de l'écran : la Pokéball tombe, tremble, s'ouvre dans un flash et le Pokémon en sort. */
+.cursor-picker > button img.summon { animation: pop-in 0.4s 1s var(--ease-spring) both; }
+.summon-stage { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 38%); animation: summon-stage 1.9s ease-in both; }
+.summon-stage > * { grid-area: 1 / 1; }
+.summon-ball { position: relative; width: 64px; height: 64px; border: 5px solid #252536; border-radius: 50%; background: linear-gradient(#f04444 0 44%, #252536 44% 56%, #f8f8fb 56%); box-shadow: 0 10px 24px -8px #000a; animation: summon-ball 0.75s var(--ease-out) both; }
+.summon-ball::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; translate: -50% -50%; border: 4px solid #252536; border-radius: 50%; background: #f8f8fb; }
+.summon-flash { width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, #fff 0 16%, color-mix(in srgb, var(--accent) 55%, transparent) 36%, transparent 66%); animation: summon-flash 0.6s 0.68s var(--ease-out) both; }
+.summon-ring { position: relative; width: 120px; height: 120px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 22px var(--accent), inset 0 0 16px var(--accent); animation: summon-ring 0.8s 0.7s var(--ease-out) both; }
+.summon-ring::after { content: ''; position: absolute; inset: -60%; background: radial-gradient(circle, #fff 0 2px, transparent 3px) 0 0 / 22px 22px; -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 37% 50%, transparent 54%); mask-image: radial-gradient(circle, transparent 34%, #000 37% 50%, transparent 54%); }
+.summon-stage img { width: min(180px, 40vw); height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 14px 22px #000a); animation: summon-in 0.75s 0.7s var(--ease-out) both; }
+.summon-stage img.pixel { image-rendering: pixelated; }
+@keyframes summon-stage { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes summon-ball {
+  0% { opacity: 0; translate: 0 -45vh; scale: 0.6; rotate: -200deg; }
+  40% { opacity: 1; translate: 0 0; scale: 1; rotate: 0deg; }
+  55% { rotate: -16deg; }
+  68% { rotate: 14deg; }
+  82% { rotate: 0deg; scale: 1; opacity: 1; }
+  100% { scale: 1.5; opacity: 0; }
+}
+@keyframes summon-in {
+  0% { opacity: 0; scale: 0.1; filter: brightness(0) invert(1) drop-shadow(0 0 12px #fff); }
+  15% { opacity: 1; }
+  50% { scale: 1.15; filter: brightness(0) invert(1) drop-shadow(0 0 18px #fff); }
+  75% { scale: 0.96; filter: drop-shadow(0 14px 22px #000a); }
+  100% { opacity: 1; scale: 1; filter: drop-shadow(0 14px 22px #000a); }
+}
+@keyframes summon-ring { from { scale: 0.2; opacity: 1; } to { scale: 2.4; opacity: 0; } }
+@keyframes summon-flash { 0% { scale: 0.2; opacity: 0; } 30% { opacity: 1; } 100% { scale: 1.3; opacity: 0; } }
+.cursor-caret { font-size: 0.7rem; line-height: 1; opacity: 0.7; }
+.cursor-panel { position: absolute; z-index: 60; top: calc(100% + 0.5rem); right: 0; width: min(24rem, calc(100vw - 1.5rem)); padding: 0.75rem; display: grid; gap: 0.6rem; border-radius: var(--radius-sm); background: var(--surface-solid); border: 1px solid var(--border-strong); box-shadow: var(--shadow-hover); }
+.cursor-panel input[type='search'] { width: 100%; padding: 0.45rem 0.7rem; border-radius: var(--radius-control); }
+.cursor-panel-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.cursor-sizes { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.cursor-sizes span { margin-right: 0.2rem; }
+.cursor-sizes button { font: 600 0.78rem/1.2 var(--font-body); padding: 0.25rem 0.65rem; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.cursor-sizes button.active { border-color: var(--accent); background: var(--selected); }
+.cursor-panel p { margin: 0; }
+.cursor-panel p:empty { display: none; }
+.cursor-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.35rem; max-height: min(18rem, 50vh); overflow-y: auto; overscroll-behavior: contain; }
+.cursor-grid button { width: 100%; display: grid; justify-items: center; gap: 0.15rem; padding: 0.35rem 0.2rem; border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: 600 0.72rem/1.2 var(--font-body); cursor: pointer; transition: border-color 0.2s; }
+.cursor-grid button:hover { border-color: var(--border-strong); }
+.cursor-grid button.active { border-color: var(--accent); background: var(--selected); }
+.cursor-grid img { width: 40px; height: 40px; object-fit: contain; }
+.cursor-grid img.pixel { image-rendering: pixelated; }
+.cursor-grid span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+html[data-cursor], html[data-cursor] * { cursor: var(--cursor), auto; }
+html[data-cursor] :is(a, button, [role='button'], summary, label, select, input[type='checkbox'], input[type='radio'], input[type='range']) { cursor: var(--cursor), pointer; }
+html[data-cursor] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea) { cursor: text; }

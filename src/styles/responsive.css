@@ -1,0 +1,36 @@
+/* Mise en page de l'en-tête selon la largeur d'écran (vient après tous les éléments qu'elle réordonne). */
+
+/* En-tête sur une seule ligne quand il y a la place pour tout sauf le titre : le titre de dresseur (longueur variable)
+   se raccourcit alors avec « … » au lieu de faire passer les derniers boutons à la ligne. En dessous, l'en-tête passe sur deux lignes. */
+@media (min-width: 1100px) {
+  .header-inner { flex-wrap: nowrap; }
+  .header-inner > * { flex: none; }
+  .header-inner > .caught-counter { flex: 0 1 auto; min-width: 0; }
+  .caught-counter > :not(.trainer-title) { flex: none; }
+}
+/* Trop peu de place pour un titre lisible : il n'est plus que dans l'infobulle du compteur et l'onglet Récompenses. */
+@media (min-width: 1100px) and (max-width: 1179px) {
+  .trainer-title { display: none; }
+}
+/* Sous 1280 px, le raccourci clavier laisse sa place au titre (il reste dans l'infobulle de la loupe). */
+@media (max-width: 1279px) {
+  .quick-search-btn kbd { display: none; }
+  .quick-search-btn { padding: 0.3rem 0.6rem; }
+}
+
+@media (max-width: 600px) {
+  .site-header { position: static; }
+  .header-inner { gap: 0.6rem; }
+  .quick-search-btn { order: 1; margin-left: auto; padding: 0.35rem 0.6rem; }
+  .quick-search-btn kbd { display: none; }
+  .cursor-picker, .caught-counter + .cursor-picker { order: 1; margin-left: 0; }
+  .cursor-picker > button img { width: 30px; height: auto; }
+  .settings-btn { order: 1; width: 2.3rem; height: 2.3rem; }
+  .kofi-link { order: 1; padding: 0.4rem 0.7rem; }
+  /* Comme .sr-only, mais seulement ici : sur grand écran, le libellé reste visible. */
+  .kofi-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-inner nav { order: 2; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .caught-counter { order: 3; margin-left: 0; padding-right: 0.7rem; }
+  .trainer-title { display: none; }
+  .modal-nav .btn { font-size: 0.8rem; }
+}
